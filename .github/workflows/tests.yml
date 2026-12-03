@@ -50,6 +50,7 @@ jobs:
 
       - name: Typecheck, lint, and production build
         run: |
+          npx next typegen
           npm run typecheck
           npm run lint
           npm run build
