@@ -6,9 +6,15 @@ and historical P01-P99 out-of-distribution (OOD) envelope monitoring.
 
 import os
 import json
+import sys
 import numpy as np
 import pandas as pd
-import streamlit as st
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.cache import cache_data  # noqa: E402
 
 # NOTE: xgboost / lightgbm / catboost are intentionally NOT imported at module
 # level — each adds hundreds of MB of committed private memory and only the
@@ -21,7 +27,7 @@ MODELS_DIR = os.path.join(REPO_ROOT, "models")
 BOOSTED_DIR = os.path.join(MODELS_DIR, "boosted_out")
 
 
-@st.cache_data
+@cache_data
 def get_applicability_domain():
     """Loads historical P01, P99, min, max envelopes for Plate and HRC."""
     path = os.path.join(MODELS_DIR, "applicability_domain.json")
@@ -31,7 +37,7 @@ def get_applicability_domain():
     return {}
 
 
-@st.cache_data
+@cache_data
 def get_boosted_metrics():
     """Loads feature index and champion performance metadata."""
     path = os.path.join(BOOSTED_DIR, "boosted_metrics.json")
@@ -320,6 +326,8 @@ def render_feature_contributions_ui(mill: str, target_key: str, X_row: pd.DataFr
     """
     Renders an interactive feature attribution breakdown card in Streamlit.
     """
+    import streamlit as st  # noqa: PLC0415
+
     attr = compute_tree_shap_attribution(mill, target_key, X_row, family=family)
     if not attr or "error" in attr:
         st.info("Feature attribution unavailable for this configuration.")

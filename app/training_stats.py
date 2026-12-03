@@ -8,10 +8,16 @@ band was used so a thin sample is never presented as the whole population.
 
 import json
 import os
+import sys
 
 import numpy as np
 import pandas as pd
-import streamlit as st
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.cache import cache_data  # noqa: E402
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP_DIR)
@@ -31,7 +37,7 @@ GEOMETRY = {
 MIN_ROWS = 40
 
 
-@st.cache_data(show_spinner=False)
+@cache_data(show_spinner=False)
 def load_table(mill):
     path = TABLES.get(mill)
     if not path or not os.path.exists(path):
@@ -79,7 +85,7 @@ def _decimals(step):
     return int(max(0, min(6, round(-np.log10(step)))))
 
 
-@st.cache_data(show_spinner=False)
+@cache_data(show_spinner=False)
 def load_bundle():
     """Precomputed summary shipped with the deployment, since the raw heats stay local."""
     try:
@@ -174,7 +180,7 @@ def variable_stats(mill, key, raw, step=None, bounds=None):
     }
 
 
-@st.cache_data(show_spinner=False)
+@cache_data(show_spinner=False)
 def cached_stats(mill, key, geometry, step, bounds=None):
     """Cache on primitives so a rerun does not refilter the table twenty times."""
     return variable_stats(mill, key, dict(geometry), step, bounds)

@@ -7,8 +7,13 @@ degrades to the model line only.
 
 import json
 import os
+import sys
 
-import streamlit as st
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.cache import cache_data  # noqa: E402
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP_DIR)
@@ -17,7 +22,7 @@ BUNDLE_PATH = os.path.join(ROOT, "models", "trend_stats.json")
 THICKNESS = {"Plate": "Plate_T_mm", "HRC": "Coil_T_mm"}
 
 
-@st.cache_data(show_spinner=False)
+@cache_data(show_spinner=False)
 def load():
     try:
         with open(BUNDLE_PATH, "r", encoding="utf-8") as fh:

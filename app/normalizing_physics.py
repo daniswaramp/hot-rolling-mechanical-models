@@ -110,10 +110,18 @@ _REGIME_META = {
 
 
 def _ppt():
-    """Lazy loader for ``app/precipitation.py`` (defers plotly/streamlit import until needed)."""
+    """Lazy loader for precipitation math (zero plotly/streamlit import)."""
     global _PPT_MOD
     if _PPT_MOD is not None:
         return _PPT_MOD
+    if _REPO_ROOT not in sys.path:
+        sys.path.insert(0, _REPO_ROOT)
+    try:
+        from api.core import precipitation_math as ppt  # noqa: PLC0415
+        _PPT_MOD = ppt
+        return _PPT_MOD
+    except ImportError:
+        pass
     existing = sys.modules.get("precipitation") or sys.modules.get("app.precipitation")
     if existing is not None:
         _PPT_MOD = existing

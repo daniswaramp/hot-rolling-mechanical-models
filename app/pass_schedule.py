@@ -30,13 +30,18 @@ otherwise D0 carries over unchanged (no partial-refinement interpolation).
 (``precipitation.SOLUBILITY`` + ``precipitation.solution_temperature``).
 """
 
+import os
+import sys
+
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
-import streamlit as st
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 import physics       # noqa: E402 - read-only: Pickering sigma_ss
-import precipitation  # noqa: E402 - read-only: SOLUBILITY dict + solution_temperature
+from api.core import precipitation_math as precipitation  # noqa: E402 - read-only: SOLUBILITY + T_sol
 
 INK, HAIR, GRID, MUTED = "#0b0d10", "#e5e7eb", "#f1f2f4", "#6b7280"
 ACCENT = "#1746c8"          # GRP brand blue, same token as the app stylesheet
@@ -366,10 +371,14 @@ def draft_sequence(tb_mm, n_passes, mode, equal_draft, custom_drafts, gauge_mm):
 
 # ----------------------------------------------------------------------------- helpers
 def _section(label):
+    import streamlit as st  # noqa: PLC0415
+
     st.markdown(f'<div class="section"><span>{label}</span><i></i></div>', unsafe_allow_html=True)
 
 
 def _base_fig(title, x_title, y_title, height=380):
+    import plotly.graph_objects as go  # noqa: PLC0415
+
     fig = go.Figure()
     fig.update_layout(
         title=dict(text=title, font=dict(size=12.5), x=0, xanchor="left"),
@@ -435,6 +444,8 @@ def _strain_contour_fig(rows):
     penetration-reduced centre strain at y = 0, so the unpenetrated zone reads as the
     low-strain band in the middle.
     """
+    import plotly.graph_objects as go  # noqa: PLC0415
+
     y = np.linspace(-1.0, 1.0, 41)
     passes = [r["pass"] for r in rows]
     z = np.array([[r["centre_eps"] + (r["eps"] - r["centre_eps"]) * (yy ** 2)
@@ -484,6 +495,8 @@ def _timeline_fig(rows):
 
 def _render_result(mill, stored):
     """Render one stored analysis: regime table, facts, contour, penetration, timeline, CSV."""
+    import streamlit as st  # noqa: PLC0415
+
     rows = stored["passes"]
     s = stored["summary"]
     chem = stored["params"]["chem"]
@@ -596,6 +609,8 @@ def view_pass_schedule(mill, raw):
     later reruns, exactly like the Inverse Optimizer's result. The math itself is closed-form
     numpy (see the module docstring) — local by design, no Modal dispatch.
     """
+    import streamlit as st  # noqa: PLC0415
+
     raw = dict(raw)
     chem = chem_from_raw(raw)
 

@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-grp-brand: #F4342E;
+  --color-grp-primary: #C81E1A;
+  --color-grp-primary-hover: #9E1613;
+  --color-grp-tint: #FEF2F2;
+  --color-grp-tint-border: #FECACA;
+  --color-canvas: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-subtle: #F1F3F6;
+  --color-hairline: #E2E6EC;
+  --color-border-strong: #CBD5E1;
+  --color-ink: #0F172A;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
+}
+
+@layer base {
+  html, body {
+    background-color: #F7F8FA;
+    color: #0F172A;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input[type="number"],
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 640px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+      min-height: 2.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Swiss Industrial Engineering Primitives */
+.grp-section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #475569;
+  margin-bottom: 0.75rem;
+}
+.grp-section-label::after {
+  content: "";
+  flex: 1;
+  min-width: 1.5rem;
+  height: 1px;
+  background-color: #E2E6EC;
+}
+
+.grp-callout {
+  border-left: 3px solid #C81E1A;
+  background: #FFFFFF;
+  border-top: 1px solid #E2E6EC;
+  border-right: 1px solid #E2E6EC;
+  border-bottom: 1px solid #E2E6EC;
+  padding: 0.75rem 1rem;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #334155;
+  border-radius: 0 6px 6px 0;
+}
+
+.grp-indeterminate {
+  position: relative;
+  overflow: hidden;
+  background: #FEE2E2;
+  height: 2px;
+}
+.grp-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: #C81E1A;
+  animation: grp-slide 1.1s ease-in-out infinite;
+}
+@keyframes grp-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

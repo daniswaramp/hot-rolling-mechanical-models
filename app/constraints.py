@@ -13,8 +13,13 @@ but it raises a warning rather than being silently clipped.
 import json
 import math
 import os
+import sys
 
-import streamlit as st
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.cache import cache_data  # noqa: E402
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DOMAIN_PATH = os.path.join(os.path.dirname(APP_DIR), "models", "applicability_domain.json")
@@ -57,7 +62,7 @@ def _index(spec_rows):
     return {row[1]: row for row in spec_rows}
 
 
-@st.cache_data(show_spinner=False)
+@cache_data(show_spinner=False)
 def load_domain():
     try:
         with open(DOMAIN_PATH, "r", encoding="utf-8") as fh:
@@ -126,6 +131,8 @@ def bound_source(mill, spec_rows):
 
 def get_limits(mill, spec_rows):
     """Current window, kept inside the hardware envelope."""
+    import streamlit as st  # noqa: PLC0415
+
     hardware = defaults_from_spec(mill, spec_rows)
     opening = defaults_from_training(mill, spec_rows)
     saved = st.session_state.get(f"limits_{mill}") or {}
@@ -145,6 +152,8 @@ def get_limits(mill, spec_rows):
 
 
 def set_limits(mill, limits):
+    import streamlit as st  # noqa: PLC0415
+
     st.session_state[f"limits_{mill}"] = {k: (float(v[0]), float(v[1])) for k, v in limits.items()}
 
 
@@ -162,6 +171,8 @@ def outside_training(mill, limits):
 
 
 def get_chem_caps(mill):
+    import streamlit as st  # noqa: PLC0415
+
     saved = st.session_state.get(f"chemcaps_{mill}") or {}
     out = {}
     for key, _label, _help in CHEM_CAPS:
@@ -177,6 +188,8 @@ def get_chem_caps(mill):
 
 
 def set_chem_caps(mill, caps):
+    import streamlit as st  # noqa: PLC0415
+
     st.session_state[f"chemcaps_{mill}"] = dict(caps)
 
 
@@ -239,6 +252,8 @@ def describe_caps(caps):
 
 def render_editor(mill, spec_rows, container=None):
     """Window and chemistry caps, rendered inside the Inverse Optimization tab."""
+    import streamlit as st  # noqa: PLC0415
+
     box = container if container is not None else st
     idx = _index(spec_rows)
     opening = defaults_from_training(mill, spec_rows)

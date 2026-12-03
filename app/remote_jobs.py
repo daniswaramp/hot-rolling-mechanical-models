@@ -174,6 +174,14 @@ def _fallback(exc):
 
 
 # --------------------------------------------------------------------------- atlas compute
+def _resolve_app():
+    if "streamlit_app" in sys.modules or hasattr(sys.modules.get("__main__"), "SPECS"):
+        import app_ref  # noqa: PLC0415
+        return app_ref.get_app_module()
+    from api.core import runtime as _core  # noqa: PLC0415
+    return _core
+
+
 def grid_spec(mill, axes, grid_sizes):
     """``{axis: (lo, hi, n)}`` for the requested grid, read from the mill's SPECS rows.
 
@@ -182,9 +190,7 @@ def grid_spec(mill, axes, grid_sizes):
     Read on both paths (here and inside ``modal_jobs.build_atlas``) so the remote grid and a
     local fallback cover identical geometry.
     """
-    import app_ref  # noqa: PLC0415 - the heavy module, resolved only when a build runs
-
-    rows = {row[1]: row for row in app_ref.get_app_module().SPECS[mill]}
+    rows = {row[1]: row for row in _resolve_app().SPECS[mill]}
     axes = [str(key) for key in axes]
     sizes = [int(size) for size in grid_sizes]
     if len(sizes) != len(axes):
@@ -211,9 +217,7 @@ def atlas_frame(mill, raw, axes, grid_sizes, engine=DEFAULT_ENGINE):
     """
     import itertools  # noqa: PLC0415
 
-    import app_ref  # noqa: PLC0415
-
-    app_module = app_ref.get_app_module()
+    app_module = _resolve_app()
     spec = grid_spec(mill, axes, grid_sizes)
     keys = list(spec)
     values = [np.linspace(lo, hi, n) for lo, hi, n in spec.values()]
@@ -344,8 +348,6 @@ def shadow_calibration(mill, csv_bytes, engine=DEFAULT_ENGINE):
     the predictions. Models are read, never written: this is a measurement of bias, not a
     refit.
     """
-    import app_ref  # noqa: PLC0415
-
     frame = pd.read_csv(io.BytesIO(csv_bytes))
     if frame.empty:
         raise ValueError("the uploaded sheet carries no rows")
@@ -353,7 +355,7 @@ def shadow_calibration(mill, csv_bytes, engine=DEFAULT_ENGINE):
     if not measured:
         raise ValueError("the uploaded sheet carries no Measured_* column")
 
-    scored = app_ref.get_app_module().score_frame(mill, frame, engine=engine)
+    scored = _resolve_app().score_frame(mill, frame, engine=engine)
     residuals, used = {}, {}
     for target, column in measured.items():
         if target not in scored.columns:
