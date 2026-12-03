@@ -111,6 +111,91 @@ _maybe_reload(feasibility)
 import surface_deviations  # noqa: E402
 _maybe_reload(surface_deviations)
 
+_REPO_ROOT = os.path.dirname(APP_DIR)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.specs import (  # noqa: E402, F401
+    BUILD,
+    FEATURE_LABELS,
+    HEADER_SWEEP_SIGN,
+    HRC_SPEC,
+    LOG_PATH,
+    LOGO_PATH,
+    PLATE_SPEC,
+    SPECS,
+    SURFACE,
+    TARGET_GROUPS,
+    TARGET_LABEL,
+    _validated_specs,
+    axis_range,
+    defaults,
+    spec_float,
+    spec_map,
+    surface_keys,
+)
+from api.core.physics_ext import (  # noqa: E402, F401
+    _boratto_tnr,
+    _finite_float,
+    _sync_tb_thickness_frame,
+    align,
+    candidate_columns,
+    feature_matrix,
+    infer_rolling_route,
+    prepare_frame,
+    prepared,
+)
+from api.core.scoring import (  # noqa: E402, F401
+    NLR_TERM_NAMES,
+    _holdout_r2,
+    _importance_array,
+    _nlr_scores,
+    _read_importances,
+    _scaled_interval,
+    _slice_scores,
+    boosted_index,
+    boosted_model,
+    boot_check,
+    bundles,
+    champion_importances,
+    champion_plan,
+    get_target_interval_half,
+    iso_line_value,
+    linear_families,
+    load_val_predictions,
+    monotone_guardrail,
+    nlr_models,
+    physical,
+    predict_boosted,
+    predict_champion,
+    predict_linear,
+    predict_nlr,
+    predict_one,
+    predict_selected_engine,
+    score_frame,
+    single_target,
+    surface_ood_mask,
+)
+from api.core.capability import (  # noqa: E402, F401
+    _batch_frame_notes,
+    capability_resample as _core_capability_resample,
+    retrain_template_bytes,
+    template_bytes,
+)
+from api.core.setup_card import (  # noqa: E402, F401
+    _fmt_spec_value,
+    _schedule_compare_rows,
+    build_mill_setup_card_html,
+)
+
+
+def capability_resample(mill, raw, target, lsl, usl, samples, bands,
+                        engine="Champion GBDT (Recommended)"):
+    return _core_capability_resample(
+        mill, raw, target, lsl, usl, samples, bands, engine=engine, scorer=score_frame
+    )
+
+
 st.set_page_config(
     page_title="Plate Mill & Steckel Mill Prediction Platform",
     page_icon="▦",
@@ -118,9 +203,6 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-BUILD = "2026-11-20 · Ranged feasibility · surface ± deviations · TB_Ratio · pure-physics route"
-LOG_PATH = os.path.join(APP_DIR, "training_log.json")
-LOGO_PATH = os.path.join(os.path.dirname(APP_DIR), "assets", "grp.png")
 INK = "#0b0d10"
 MUTED = "#6b7280"
 HAIR = "#e5e7eb"
@@ -164,188 +246,6 @@ CHART_SERIES = [INK, ACCENT, ACCENT_RAMP[2], ACCENT_RAMP[3], WARN_LINE, SEMANTIC
 
 
 # ----------------------------------------------------------------------------- input specs
-PLATE_SPEC = [
-    ("Geometry", "Slab_T_mm", "Slab thickness", "mm", 120.0, 320.0, 218.0, 1.0),
-    ("Geometry", "Plate_T_mm", "Plate thickness", "mm", 6.0, 120.0, 16.0, 0.5),
-    ("Geometry", "Plate_W_mm", "Plate width", "mm", 1000.0, 4000.0, 1889.0, 10.0),
-    ("Geometry", "TB_Ratio", "Transfer bar ratio", "×", 1.1, 8.0, 2.56, 0.05),
-    ("Finishing mill", "FM_Temp_Before_Rolling", "Entry temperature", "C", 850.0, 1150.0, 985.0, 1.0),
-    ("Finishing mill", "FM_Finish_Temp", "Finishing temperature", "C", 700.0, 1050.0, 832.0, 1.0),
-    ("Finishing mill", "FM_Last_Pass_Drafting", "Last pass drafting", "mm", 0.5, 25.0, 4.0, 0.5),
-    ("Cooling", "ACC_Laminar_Header", "Laminar headers", "count", 0.0, 8.0, 8.0, 1.0),
-    ("Cooling", "ACC_Temp_Post_Laminar", "Post-laminar temperature", "C", 200.0, 850.0, 744.0, 1.0),
-    ("Chemistry", "Chem_C", "C", "wt%", 0.02, 0.35, 0.177, 0.005),
-    ("Chemistry", "Chem_Mn", "Mn", "wt%", 0.2, 2.0, 0.613, 0.01),
-    ("Chemistry", "Chem_Si", "Si", "wt%", 0.02, 0.9, 0.151, 0.005),
-    ("Chemistry", "Chem_P", "P", "wt%", 0.001, 0.04, 0.0121, 0.001),
-    ("Chemistry", "Chem_S", "S", "wt%", 0.001, 0.03, 0.005, 0.001),
-    ("Chemistry", "Chem_Al", "Al", "wt%", 0.005, 0.12, 0.03, 0.001),
-    ("Chemistry", "Chem_Nb", "Nb", "wt%", 0.0, 0.09, 0.002, 0.001),
-    ("Chemistry", "Chem_V", "V", "wt%", 0.0, 0.12, 0.0039, 0.001),
-    ("Chemistry", "Chem_Ti", "Ti", "wt%", 0.0, 0.06, 0.002, 0.001),
-    ("Chemistry", "Chem_Cu", "Cu", "wt%", 0.0, 0.6, 0.0175, 0.005),
-    ("Chemistry", "Chem_Ni", "Ni", "wt%", 0.0, 1.2, 0.02, 0.005),
-    ("Chemistry", "Chem_Cr", "Cr", "wt%", 0.0, 1.2, 0.043, 0.005),
-    ("Chemistry", "Chem_Mo", "Mo", "wt%", 0.0, 0.5, 0.01, 0.001),
-    ("Chemistry", "Chem_N", "N", "wt%", 0.001, 0.02, 0.0042, 0.0005),
-]
-
-HRC_SPEC = [
-    ("Geometry", "Coil_T_mm", "Coil thickness", "mm", 1.8, 16.0, 6.0, 0.1),
-    ("Geometry", "Coil_W_mm", "Coil width", "mm", 700.0, 1600.0, 1200.0, 10.0),
-    ("Geometry", "TB_Ratio", "Transfer bar ratio", "×", 1.2, 15.0, 4.13, 0.1),
-    ("Steckel mill", "Temp_Transfer_Bar_C", "Transfer bar temperature", "C", 850.0, 1150.0, 937.0, 1.0),
-    ("Steckel mill", "Temp_FT_Avg_C", "Finishing temperature", "C", 750.0, 1000.0, 835.0, 1.0),
-    ("Cooling", "Temp_CT_Top_C", "Coiling temperature, top", "C", 400.0, 750.0, 595.0, 1.0),
-    ("Cooling", "Temp_CT_Bot_C", "Coiling temperature, bottom", "C", 400.0, 750.0, 558.0, 1.0),
-    ("Chemistry", "Chem_C", "C", "wt%", 0.02, 0.35, 0.176, 0.005),
-    ("Chemistry", "Chem_Mn", "Mn", "wt%", 0.2, 2.0, 0.581, 0.01),
-    ("Chemistry", "Chem_Si", "Si", "wt%", 0.02, 0.9, 0.127, 0.005),
-    ("Chemistry", "Chem_P", "P", "wt%", 0.001, 0.04, 0.015, 0.001),
-    ("Chemistry", "Chem_S", "S", "wt%", 0.001, 0.03, 0.005, 0.001),
-    ("Chemistry", "Chem_Al", "Al", "wt%", 0.005, 0.12, 0.036, 0.001),
-    ("Chemistry", "Chem_Nb", "Nb", "wt%", 0.0, 0.09, 0.001, 0.001),
-    ("Chemistry", "Chem_V", "V", "wt%", 0.0, 0.12, 0.004, 0.001),
-    ("Chemistry", "Chem_Ti", "Ti", "wt%", 0.0, 0.06, 0.002, 0.001),
-    ("Chemistry", "Chem_Cu", "Cu", "wt%", 0.0, 0.6, 0.02, 0.005),
-    ("Chemistry", "Chem_Ni", "Ni", "wt%", 0.0, 1.2, 0.02, 0.005),
-    ("Chemistry", "Chem_Cr", "Cr", "wt%", 0.0, 1.2, 0.03, 0.005),
-    ("Chemistry", "Chem_Mo", "Mo", "wt%", 0.0, 0.5, 0.005, 0.001),
-    ("Chemistry", "Chem_N", "N", "wt%", 0.001, 0.02, 0.004, 0.0005),
-    ("Chemistry", "Chem_B", "B", "wt%", 0.0, 0.005, 0.0, 0.0002),
-]
-
-
-def _validated_specs(rows, mill):
-    """Coerce every spec row once at import: 8 fields, numeric bounds, sane defaults.
-
-    A malformed row would otherwise raise inside schedule_inputs' tuple unpacking and take
-    both routes down with it, so repair here and say what moved.
-    """
-    out, repaired = [], []
-    for row in rows:
-        key = row[1] if len(row) > 1 else repr(row)
-        if len(row) != 8:
-            repaired.append(f"{key}: {len(row)} fields")
-            row = tuple(row[:8]) + (0.0,) * max(0, 8 - len(row))
-        group, key, label, unit, lo, hi, default, step = row
-        try:
-            lo, hi, default, step = float(lo), float(hi), float(default), float(step)
-        except (TypeError, ValueError):
-            repaired.append(f"{key}: non-numeric bounds")
-            lo, hi, default, step = 0.0, 1.0, 0.0, 0.1
-        if hi <= lo:
-            repaired.append(f"{key}: max <= min")
-            hi = lo + 1.0
-        if not lo <= default <= hi:
-            repaired.append(f"{key}: default outside range")
-            default = min(max(default, lo), hi)
-        if step <= 0:
-            repaired.append(f"{key}: step <= 0")
-            step = (hi - lo) / 100.0
-        out.append((str(group), str(key), str(label), str(unit), lo, hi, default, step))
-    if repaired:
-        print(f"[{mill}] repaired specification rows: " + "; ".join(repaired), file=sys.stderr)
-    return out
-
-
-SPECS = {"Plate": _validated_specs(PLATE_SPEC, "Plate"), "HRC": _validated_specs(HRC_SPEC, "HRC")}
-
-SURFACE = {
-    "Plate": ["FM_Finish_Temp", "ACC_Laminar_Header", "ACC_Temp_Post_Laminar", "Plate_T_mm",
-              "TB_Ratio", "Chem_C", "Chem_Mn", "Chem_Nb", "FM_Temp_Before_Rolling"],
-    "HRC": ["Temp_FT_Avg_C", "Temp_CT_Top_C", "Coil_T_mm", "TB_Ratio", "Temp_Transfer_Bar_C",
-            "Chem_C", "Chem_Mn", "Chem_Nb"],
-}
-
-TARGET_GROUPS = {
-    "Plate": [("as rolled", ["YS_BN", "TS_BN", "EL_BN"]),
-              ("after normalising", ["YS_AN", "TS_AN", "EL_AN"]),
-              ("toughness, Charpy V-notch", ["Impact_0C", "Impact_m20C", "Impact_m40C"]),
-              ("through thickness", ["Z_Test"])],
-    "HRC": [("as rolled", ["YS_BN", "TS_BN", "EL_BN"])],
-}
-
-TARGET_LABEL = {
-    "Plate": {"YS_BN": ("yield, as rolled", "MPa"), "TS_BN": ("tensile, as rolled", "MPa"),
-              "EL_BN": ("elongation, as rolled", "%"), "YS_AN": ("yield, normalised", "MPa"),
-              "TS_AN": ("tensile, normalised", "MPa"), "EL_AN": ("elongation, normalised", "%"),
-              "Impact_0C": ("Charpy 0 C", "J"), "Impact_m20C": ("Charpy -20 C", "J"),
-              "Impact_m40C": ("Charpy -40 C", "J"), "Z_Test": ("Z-test", "%")},
-    "HRC": {"YS_BN": ("yield", "MPa"), "TS_BN": ("tensile", "MPa"), "EL_BN": ("elongation", "%")},
-}
-
-# Readable names for the feature columns the boosted artifacts carry, used by the
-# Diagnostics importance chart; unmapped names render as the raw column name.
-FEATURE_LABELS = {
-    "sigma_ss": "Pickering solid solution (sigma_ss)",
-    "inv_sqrt_t": "Hall-Petch gauge proxy (t^-0.5)",
-    "CE_IIW": "Carbon equivalent (CE_IIW)",
-    "Chem_CE": "Carbon equivalent (Chem_CE)",
-    "P_cm": "Cracking parameter (P_cm)",
-    "Microalloy_Total": "Microalloy total (Nb+V+Ti)",
-    "Nb_eff": "Effective niobium (Nb_eff)",
-    "Ti_to_N_ratio": "Ti/N ratio",
-    "W_over_T": "Width over gauge (W/t)",
-    "eps_total": "True strain, total",
-    "eps_STM": "True strain, Steckel mill",
-    "FM_Temp_Drop": "Entry-to-finish temperature drop",
-    "ACC_Temp_Drop": "ACC temperature drop (cooling severity)",
-    "Cooling_Rate_Proxy": "Cooling rate proxy (ACC laminar)",
-    "Ar3": "Ar3 transformation temperature",
-    "Tnr": "Recrystallisation stop temperature",
-    "FRT_minus_Ar3": "Finishing margin above Ar3",
-    "FRT_minus_Tnr": "FRT below recrystallisation stop",
-    "Tpost_minus_Ar3": "Post-laminar temperature above Ar3",
-    "FM_Temp_Before_Rolling": "Entry temperature",
-    "Temp_Transfer_Bar_C": "Transfer bar (entry) temperature",
-    "FM_Finish_Temp": "Finishing temperature",
-    "Temp_FT_Avg_C": "Finishing temperature",
-    "Temp_CT_Top_C": "Coiling temperature, top",
-    "Temp_CT_Bot_C": "Coiling temperature, bottom",
-    "ACC_Laminar_Header": "Laminar header count",
-    "ACC_Headers_n": "Laminar header count",
-    "ACC_Temp_Post_Laminar": "Post-laminar temperature",
-    "ACC_Active": "ACC active flag",
-    "Slab_T_mm": "Slab thickness",
-    "TB_Thickness_mm": "Transfer bar thickness",
-    "TB_Thick_mm": "Transfer bar thickness",
-    "TB_Ratio": "Transfer bar / gauge ratio",
-    "FM_Last_Pass_Drafting": "Last pass drafting",
-    "Plate_T_mm": "Plate gauge",
-    "Coil_T_mm": "Coil gauge",
-    "Plate_W_mm": "Plate width",
-    "Coil_W_mm": "Coil width",
-    "Chem_C": "Carbon", "Chem_Mn": "Manganese", "Chem_Si": "Silicon", "Chem_P": "Phosphorus",
-    "Chem_S": "Sulphur", "Chem_Al": "Aluminium", "Chem_Nb": "Niobium", "Chem_V": "Vanadium",
-    "Chem_Ti": "Titanium", "Chem_Cu": "Copper", "Chem_Ni": "Nickel", "Chem_Cr": "Chromium",
-    "Chem_Mo": "Molybdenum", "Chem_N": "Nitrogen", "Chem_B": "Boron",
-}
-
-
-# ----------------------------------------------------------------------------- styling
-@st.cache_resource(show_spinner=False)
-def boot_check(mill):
-    """Score the active route once at start-up using Champion GBDT (instant bootstrap).
-
-    Scoped to one mill on purpose: a both-routes loop eagerly pulls every route's joblib
-    bundles (predict_champion's fallback included) into RAM at cold boot, which is what
-    pushed the free-tier Streamlit Cloud container over its memory cliff. The other route
-    loads lazily the first time an operator actually switches to it.
-    """
-    try:
-        raw = defaults(mill)
-        if mill == "Plate":
-            raw["Rolling_Type"] = infer_rolling_route(raw)
-        out = predict_champion(mill, raw)
-        scored = {k: v["pred"] for k, v in out.items()}
-        good = sum(1 for v in scored.values() if np.isfinite(v))
-        first_error = next((v["error"] for v in out.values() if v.get("error")), "")
-        return {mill: (good, len(scored), first_error)}
-    except Exception as exc:
-        return {mill: (0, 0, f"{type(exc).__name__}: {exc}")}
-
-
 def logo_uri():
     try:
         with open(LOGO_PATH, "rb") as fh:
@@ -488,461 +388,10 @@ def hair():
     st.markdown('<hr class="hair">', unsafe_allow_html=True)
 
 
-# ----------------------------------------------------------------------------- data helpers
-def spec_float(row, index, fallback=0.0):
-    """A spec cell may arrive as text, None or '-'; never let that take the page down."""
-    return cons.spec_float(row, index, fallback)
-
-
 def prune_stale_widget_key(key, options):
     """A selectbox whose options shrink would otherwise raise on its persisted value."""
     if key in st.session_state and st.session_state[key] not in options:
         del st.session_state[key]
-
-
-def spec_map(mill):
-    return {row[1]: row for row in SPECS[mill]}
-
-
-def surface_keys(mill):
-    """Every numeric input is sweepable; the historical thermal keys stay first."""
-    numeric = [row[1] for row in SPECS[mill]]
-    preferred = [k for k in SURFACE[mill] if k in numeric]
-    return preferred + [k for k in numeric if k not in preferred]
-
-
-def axis_range(mill, key, limits):
-    """Sweep range for an axis: mill envelope intersected with the house limits."""
-    row = spec_map(mill)[key]
-    lo, hi = spec_float(row, 4), spec_float(row, 5)
-    if limits and key in limits:
-        lo = max(lo, float(limits[key][0]))
-        hi = min(hi, float(limits[key][1]))
-    if hi <= lo:
-        lo, hi = spec_float(row, 4), spec_float(row, 5)
-    return lo, hi
-
-
-def defaults(mill):
-    return {row[1]: spec_float(row, 6) for row in SPECS[mill]}
-
-
-@st.cache_resource(show_spinner=False)
-def bundles(mill):
-    return {k: ml.load_model_bundle(mill, k) for k in TARGET_LABEL[mill]}
-
-
-def _boratto_tnr(raw):
-    """Boratto austenite non-recrystallisation temperature Tnr (°C) from chemistry."""
-    raw = raw or {}
-
-    def _c(key):
-        try:
-            v = float(raw.get(key, 0.0))
-        except (TypeError, ValueError):
-            return 0.0
-        return max(0.0, v) if np.isfinite(v) else 0.0
-
-    c = _c("Chem_C")
-    nb = _c("Chem_Nb")
-    v = _c("Chem_V")
-    ti = _c("Chem_Ti")
-    al = _c("Chem_Al")
-    si = _c("Chem_Si")
-    return float(
-        887.0
-        + 464.0 * c
-        + (6445.0 * nb - 644.0 * math.sqrt(nb))
-        + (732.0 * v - 230.0 * math.sqrt(v))
-        + 890.0 * ti
-        + 363.0 * al
-        - 357.0 * si
-    )
-
-
-def infer_rolling_route(raw):
-    """Derive physical Plate rolling route ('AR', 'CR', or 'TMCP') from Tnr, FRT, and ACC."""
-    raw = raw or {}
-
-    def _num(key, default):
-        try:
-            v = float(raw.get(key, default))
-        except (TypeError, ValueError):
-            return float(default)
-        return v if np.isfinite(v) else float(default)
-
-    tnr = _boratto_tnr(raw)
-    hdr = _num("ACC_Laminar_Header", _num("ACC_Headers_n", 0.0))
-    frt = _num("FM_Finish_Temp", 832.0)
-    entry = _num("FM_Temp_Before_Rolling", 985.0)
-    if hdr > 0.0 and frt <= max(tnr, 850.0):
-        return "TMCP"
-    if hdr <= 0.0 and (frt <= max(tnr - 20.0, 860.0) or entry <= 960.0):
-        return "CR"
-    return "AR"
-
-
-def _finite_float(val):
-    try:
-        v = float(val)
-        return v if np.isfinite(v) else None
-    except (TypeError, ValueError):
-        return None
-
-
-def prepared(raw, mill):
-    """The cleaned sheet already carries TB_Ratio, drafting and ACC header count; derive them here."""
-    out = dict(raw)
-    if mill == "Plate":
-        plate_t = max(float(out.get("Plate_T_mm", 16.0)), 1.0)
-        tb_ratio = _finite_float(out.get("TB_Ratio"))
-        tb_mm = _finite_float(out.get("TB_Thickness_mm"))
-        if tb_ratio is not None:
-            out["TB_Ratio"] = tb_ratio
-            if tb_mm is None:
-                out["TB_Thickness_mm"] = tb_ratio * plate_t
-        else:
-            tb = tb_mm if tb_mm is not None else plate_t * 2.0
-            out["TB_Ratio"] = tb / plate_t
-        if "FM_Last_Pass_Drafting" in out:
-            out["FM_Last_Pass_Drafting"] = float(out["FM_Last_Pass_Drafting"])
-        else:
-            out["FM_Last_Pass_Drafting"] = float(out.get("FM_Last_Pass_Thick", plate_t + 4.0)) - plate_t
-        headers = float(out.get("ACC_Laminar_Header", 0.0))
-        out["ACC_Headers_n"] = headers
-        out["ACC_Active"] = 1.0 if headers > 0 else 0.0
-        out["Rolling_Type"] = str(out.get("Rolling_Type") or infer_rolling_route(out))
-    else:
-        coil_t = max(float(out.get("Coil_T_mm", 6.0)), 1.0)
-        tb_ratio = _finite_float(out.get("TB_Ratio"))
-        tb_mm = _finite_float(out.get("TB_Thick_mm"))
-        if tb_ratio is not None and tb_mm is None:
-            out["TB_Thick_mm"] = tb_ratio * coil_t
-    return out
-
-
-def prepare_frame(mill, frame):
-    frame = frame.copy()
-    if mill == "Plate":
-        if "Plate_T_mm" not in frame.columns:
-            frame["Plate_T_mm"] = 16.0
-        plate_t = pd.to_numeric(frame["Plate_T_mm"], errors="coerce").fillna(16.0).clip(lower=1.0)
-        if "TB_Ratio" in frame.columns:
-            ratio_s = pd.to_numeric(frame["TB_Ratio"], errors="coerce")
-            tb_s = (pd.to_numeric(frame["TB_Thickness_mm"], errors="coerce")
-                    if "TB_Thickness_mm" in frame.columns
-                    else pd.Series(np.nan, index=frame.index))
-            frame["TB_Thickness_mm"] = tb_s.where(tb_s.notna(), ratio_s * plate_t)
-            fallback_tb = frame["TB_Thickness_mm"].fillna(plate_t * 2.0)
-            frame["TB_Ratio"] = ratio_s.where(ratio_s.notna(), fallback_tb / plate_t)
-        else:
-            if "TB_Thickness_mm" in frame.columns:
-                tb = pd.to_numeric(frame["TB_Thickness_mm"], errors="coerce").fillna(plate_t * 2)
-            else:
-                tb = plate_t * 2
-            frame["TB_Ratio"] = tb / plate_t
-        if "FM_Last_Pass_Drafting" not in frame:
-            if "FM_Last_Pass_Thick" in frame.columns:
-                last = pd.to_numeric(frame["FM_Last_Pass_Thick"], errors="coerce").fillna(plate_t * 1.15)
-            else:
-                last = plate_t * 1.15
-            frame["FM_Last_Pass_Drafting"] = last - plate_t
-        if "ACC_Headers_n" not in frame:
-            if "ACC_Laminar_Header" in frame.columns:
-                frame["ACC_Headers_n"] = pd.to_numeric(frame["ACC_Laminar_Header"],
-                                                       errors="coerce").fillna(0.0)
-            else:
-                frame["ACC_Headers_n"] = 0.0
-        if "ACC_Active" not in frame:
-            frame["ACC_Active"] = (frame["ACC_Headers_n"] > 0).astype(float)
-        if "Rolling_Type" not in frame:
-            frame["Rolling_Type"] = "AR"
-    else:
-        if "Coil_T_mm" not in frame.columns:
-            frame["Coil_T_mm"] = 6.0
-        coil_t = pd.to_numeric(frame["Coil_T_mm"], errors="coerce").fillna(6.0).clip(lower=1.0)
-        if "TB_Ratio" in frame.columns:
-            ratio_s = pd.to_numeric(frame["TB_Ratio"], errors="coerce")
-            if "TB_Thick_mm" not in frame.columns:
-                frame["TB_Thick_mm"] = ratio_s * coil_t
-            else:
-                tb_s = pd.to_numeric(frame["TB_Thick_mm"], errors="coerce")
-                frame["TB_Thick_mm"] = tb_s.where(tb_s.notna(), ratio_s * coil_t)
-        # the Steckel feature module reads Chem_<el> for all sixteen elements including CE;
-        # a missing one raises rather than defaulting, so fill the blanks before it runs
-        for el in ("C", "Si", "Mn", "P", "S", "Nb", "Cu", "Cr", "Ni", "Mo", "V", "Al", "Ti",
-                   "N", "B", "CE"):
-            col = f"Chem_{el}"
-            if col not in frame:
-                frame[col] = 0.0
-        if float(pd.to_numeric(frame["Chem_CE"], errors="coerce").fillna(0).abs().sum()) == 0.0:
-            frame["Chem_CE"] = (frame["Chem_C"] + frame["Chem_Mn"] / 6.0
-                                + (frame["Chem_Cr"] + frame["Chem_Mo"] + frame["Chem_V"]) / 5.0
-                                + (frame["Chem_Ni"] + frame["Chem_Cu"]) / 15.0)
-    return frame
-
-
-def feature_matrix(mill, frame):
-    """One pass through the mill's own feature module; the models expect exactly this."""
-    if mill == "Plate":
-        return ml.engineer_plate_features(frame)
-    X, _ = ml.engineer_hrc_features(frame, is_train=False)
-    return X
-
-
-def candidate_columns(bundle, X):
-    """Ordered guesses at the feature list a shipped estimator expects.
-
-    The normalised targets were fitted on per-target subsets, and the bundled name list does not
-    always match the fitted one, so try the estimator's own record first and fall back.
-    """
-    seen, out = set(), []
-    for cols in (getattr(bundle["model"], "feature_names_in_", None),
-                 bundle.get("feature_names"), bundle.get("features"), list(X.columns)):
-        if cols is None:
-            continue
-        key = tuple(cols)
-        if key not in seen:
-            seen.add(key)
-            out.append(list(cols))
-    return out
-
-
-def align(X, cols):
-    return pd.DataFrame({c: (X[c] if c in X.columns else 0.0) for c in cols}, index=X.index)
-
-
-def _nlr_scores(mill, frame):
-    """Vectorised NLR: the same five terms predict_nlr builds, for a whole frame."""
-    table = nlr_models(mill)
-    out = pd.DataFrame(index=frame.index)
-    if not table:
-        return out
-    thick = pd.to_numeric(frame.get("Plate_T_mm" if mill == "Plate" else "Coil_T_mm"),
-                          errors="coerce").fillna(16.0 if mill == "Plate" else 6.0).clip(lower=1.0)
-    slab = pd.to_numeric(frame.get("Slab_T_mm" if mill == "Plate" else "TB_Thick_mm"),
-                         errors="coerce").fillna(218.0 if mill == "Plate" else 32.0).clip(lower=1.0)
-    headers = (pd.to_numeric(frame.get("ACC_Laminar_Header"), errors="coerce").fillna(0.0)
-               if mill == "Plate" else pd.Series(0.0, index=frame.index))
-
-    def num(col, default):
-        return pd.to_numeric(frame.get(col), errors="coerce").fillna(default)
-
-    # NLR term definitions: FROZEN. These are NOT the Pickering sigma_ss or the ACC cooling rate
-    # the models and the derived-metrics card use: the NLR coefficients in models/nlr_models.json
-    # were fitted on exactly these narrower definitions (scripts/parse_nlr.py::term_values), so
-    # changing them here would invalidate the fit. The keys must keep matching the "var" names in
-    # that JSON. HRC has no NLR fit, so this path only runs for Plate.
-    terms = {
-        "t": thick,
-        "sigma_ss": (32 * num("Chem_Mn", .9) + 84 * num("Chem_Si", .2)
-                     + 38 * num("Chem_Cu", .02) + 32 * num("Chem_Ni", .02)),
-        "CE": (num("Chem_C", .16) + num("Chem_Mn", .9) / 6
-               + (num("Chem_Cr", .02) + num("Chem_Mo", .01) + num("Chem_V", .005)) / 5
-               + (num("Chem_Ni", .02) + num("Chem_Cu", .02)) / 15),
-        "CoolingRate": (headers + 0.1) / thick ** 1.5,
-        "eps_total": np.log(slab / thick),
-    }
-    for key, model in table.items():
-        value = pd.Series(float(model["intercept"]), index=frame.index)
-        for term in model["terms"]:
-            values = terms.get(term["var"])
-            if values is None:
-                continue
-            value = value + term["coef"] * values ** term["power"]
-        out[key] = value
-    return out
-
-
-def score_frame(mill, frame, engine="Champion GBDT (Recommended)"):
-    """Vectorised scoring: features once, then every target.
-
-    The engine argument must be honoured identically on every tab; an unsupported
-    engine raises rather than silently scoring with something else.
-    """
-    frame = prepare_frame(mill, frame)
-    X = feature_matrix(mill, frame)
-    out = pd.DataFrame(index=frame.index)
-    if engine == "OLS / Linear":
-        for key, spec in linear_families(mill).items():
-            if spec["ols"]["r2"] < 0.15:
-                continue          # a linear fit this bad is not an answer, it is noise in MPa
-            missing = [c for c in spec["features"] if c not in X.columns]
-            if missing:
-                continue
-            values = X[spec["features"]].to_numpy(dtype=float)
-            values = np.nan_to_num(values, nan=0.0)
-            out[key] = spec["ols"]["intercept"] + values @ np.asarray(spec["ols"]["coef"], dtype=float)
-    elif engine == "NLR":
-        out = _nlr_scores(mill, frame)
-    elif engine in ("Champion GBDT (Recommended)", "CatBoost", "XGBoost", "LightGBM"):
-        plan = champion_plan(mill)
-        idx = boosted_index(mill)
-        for key in TARGET_LABEL[mill]:
-            if engine == "Champion GBDT (Recommended)":
-                cfg = plan.get(key) or {}
-                fam = cfg.get("family")
-            else:
-                fam = {"CatBoost": "cat", "XGBoost": "xgb", "LightGBM": "lgbm"}[engine]
-            model = boosted_model(mill, fam, key) if fam in ("cat", "xgb", "lgbm") else None
-            if model is not None and fam in idx and key in idx[fam]:
-                cols = idx[fam][key].get("features") or list(X.columns)
-                aligned = pd.DataFrame({c: (X[c] if c in X.columns else 0.0) for c in cols},
-                                       index=X.index).to_numpy(dtype=float)
-                try:
-                    out[key] = np.asarray(model.predict(aligned)).ravel()
-                    continue
-                except Exception:
-                    pass
-            # Fallback to a joblib bundle. Some HRC tuned ensembles fail to unpickle into the
-            # shared StackingEnsemble class, so try the plain best_model as well.
-            for use_tuned in (True, False):
-                bundle = ml.load_model_bundle(mill, key, use_tuned=use_tuned)
-                if bundle is None:
-                    continue
-                filled = False
-                for cols in candidate_columns(bundle, X):
-                    try:
-                        out[key] = bundle["model"].predict(align(X, cols))
-                        filled = True
-                        break
-                    except Exception:
-                        continue
-                if filled:
-                    break
-    elif engine == "Ensemble (.joblib)":
-        for key, bundle in bundles(mill).items():
-            if bundle is None:
-                continue
-            out[key] = np.nan
-            for cols in candidate_columns(bundle, X):
-                try:
-                    out[key] = bundle["model"].predict(align(X, cols))
-                    break
-                except Exception:
-                    continue
-    else:
-        raise ValueError(f"Unsupported scoring engine: {engine!r}")
-    if mill == "Plate" and "TS_BN" in out.columns and "TS_AN" in out.columns:
-        # frame-path twin of ml.apply_plate_normalizing_coupling, which handles the one-row dict.
-        # .mask rather than .loc so a float32 model column can take a float64 replacement.
-        delta_ts, delta_ys, delta_el = ml.plate_softening_deltas_frame(frame)
-
-        ts_cap = out["TS_BN"] - delta_ts
-        out["TS_AN"] = out["TS_AN"].mask(out["TS_AN"].notna() & (out["TS_AN"] > ts_cap), ts_cap)
-        if "YS_BN" in out.columns and "YS_AN" in out.columns:
-            ys_cap = out["YS_BN"] - delta_ys
-            out["YS_AN"] = out["YS_AN"].mask(out["YS_AN"].notna() & (out["YS_AN"] > ys_cap), ys_cap)
-        if "EL_BN" in out.columns and "EL_AN" in out.columns:
-            el_floor = out["EL_BN"] + delta_el
-            out["EL_AN"] = out["EL_AN"].mask(out["EL_AN"].notna() & (out["EL_AN"] < el_floor), el_floor)
-    return out
-
-
-
-def get_target_interval_half(mill, key, default_rmse=None):
-    """Returns the 95% split-conformal prediction interval half-width guaranteeing >= 95% empirical coverage."""
-    conf = pd.DataFrame()
-    try:
-        if hasattr(ml, "get_conformal_intervals"):
-            conf = ml.get_conformal_intervals(mill)
-        else:
-            conf_path = os.path.join(os.path.dirname(APP_DIR), mill, "reports", "conformal_intervals.csv")
-            if os.path.exists(conf_path):
-                conf = pd.read_csv(conf_path)
-    except Exception:
-        conf = pd.DataFrame()
-
-    if not conf.empty and "Target" in conf.columns:
-        row = conf[conf["Target"] == key]
-        if not row.empty and "Conformal_Half_Width_95" in row.columns and pd.notna(row["Conformal_Half_Width_95"].values[0]):
-            return float(row["Conformal_Half_Width_95"].values[0])
-    if default_rmse and default_rmse > 0:
-        return float(1.96 * default_rmse)
-    try:
-        ci = ml.get_ci_data(mill)
-        if not ci.empty and "Target" in ci.columns:
-            row = ci[ci["Target"] == key]
-            if not row.empty and "Val_RMSE" in row.columns and pd.notna(row["Val_RMSE"].values[0]):
-                return float(1.96 * float(row["Val_RMSE"].values[0]))
-    except Exception:
-        pass
-    try:
-        return float(ml.TARGET_CONFIG[mill][key]["tol"] * 0.5)
-    except Exception:
-        return 15.0
-
-def predict_one(mill, raw):
-    """One schedule, every target, with the split-conformal interval the shipped report implies."""
-    frame = prepare_frame(mill, pd.DataFrame([prepared(raw, mill)]))
-    X = feature_matrix(mill, frame)
-    out, last_error = {}, {}
-    for key, bundle in bundles(mill).items():
-        if bundle is None:
-            continue
-        value = np.nan
-        for cols in candidate_columns(bundle, X):
-            try:
-                value = float(bundle["model"].predict(align(X, cols))[0])
-                last_error.pop(key, None)
-                break
-            except Exception as exc:
-                last_error[key] = f"{type(exc).__name__}: {exc}"
-        half = get_target_interval_half(mill, key)
-        r2_val = _holdout_r2(mill, key)
-        label, unit = TARGET_LABEL[mill].get(key, (key, ""))
-        out[key] = {"name": label, "pred": round(value, 2) if np.isfinite(value) else float("nan"),
-                    "unit": unit, "ci_low": round(value - half, 2) if np.isfinite(value) else float("nan"),
-                    "ci_high": round(value + half, 2) if np.isfinite(value) else float("nan"),
-                    "r2": r2_val,
-                    "error": last_error.get(key, "")}
-    # coupling is applied once, in predict_selected_engine
-    return out
-
-
-def physical(raw, mill):
-    merged = dict(raw)
-    merged.setdefault("ACC_Headers_n", raw.get("ACC_Laminar_Header", 8.0))
-    merged.setdefault("FM_Entry_Temp", raw.get("FM_Temp_Before_Rolling", 985.0))
-    return ml.compute_physical_indicators(merged, mill)
-
-
-@st.cache_resource(show_spinner=False)
-def linear_families(mill):
-    path = os.path.join(os.path.dirname(APP_DIR), "models", "linear_families.json")
-    try:
-        with open(path, "r", encoding="utf-8") as fh:
-            return json.load(fh).get(mill, {})
-    except (OSError, ValueError):
-        return {}
-
-
-@st.cache_resource(show_spinner=False)
-def nlr_models(mill):
-    path = os.path.join(os.path.dirname(APP_DIR), "models", "nlr_models.json")
-    try:
-        with open(path, "r", encoding="utf-8") as fh:
-            return json.load(fh).get(mill, {})
-    except (OSError, ValueError):
-        return {}
-
-
-def predict_nlr(mill, raw):
-    table = nlr_models(mill)
-    if not table:
-        return {}
-    frame = prepare_frame(mill, pd.DataFrame([prepared(raw, mill)]))
-    scores = _nlr_scores(mill, frame)
-    out = {}
-    for key, model in table.items():
-        if key in scores and np.isfinite(scores[key].iloc[0]):
-            out[key] = {"pred": float(scores[key].iloc[0]), "r2": float(model.get("r2", 0.0))}
-    return out
-
-
-NLR_TERM_NAMES = {"t": "t", "sigma_ss": "σ<sub>ss</sub>", "CE": "CE",
-                  "CoolingRate": "CR", "eps_total": "ε<sub>total</sub>"}
-
 
 def _nlr_card(label, model):
     """One constitutive-equation card, built only from what the shipped JSON states."""
@@ -978,360 +427,6 @@ def _render_nlr_cards(mill):
         label = TARGET_LABEL[mill].get(key, (key, ""))[0]
         with col:
             st.markdown(_nlr_card(label, model), unsafe_allow_html=True)
-
-
-@st.cache_resource(show_spinner=False)
-def boosted_index(mill):
-    """Which boosted artifacts exist for this route, and their holdout scores."""
-    base = os.path.join(os.path.dirname(APP_DIR), "models", "boosted_out")
-    try:
-        with open(os.path.join(base, "boosted_metrics.json"), "r", encoding="utf-8") as fh:
-            metrics = json.load(fh)
-    except (OSError, ValueError):
-        return {}
-    index = {}
-    for key, meta in metrics.items():
-        m, target, family = key.split("|")
-        if m == mill:
-            index.setdefault(family, {})[target] = meta
-    return index
-
-
-@st.cache_resource(show_spinner=False)
-def boosted_model(mill, family, target):
-    base = os.path.join(os.path.dirname(APP_DIR), "models", "boosted_out")
-    stem = os.path.join(base, f"{mill}_{target}_{family}")
-    try:
-        if family == "xgb":
-            from xgboost import XGBRegressor
-            model = XGBRegressor()
-            model.load_model(stem + ".ubj")
-        elif family == "lgbm":
-            import lightgbm as lgb
-            model = lgb.Booster(model_file=stem + ".txt")
-        else:
-            from catboost import CatBoostRegressor
-            model = CatBoostRegressor()
-            model.load_model(stem + ".cbm")
-        return model
-    except Exception:
-        return None
-
-
-def predict_boosted(mill, raw, family):
-    index = boosted_index(mill)
-    if family not in index:
-        return {}
-    frame = prepare_frame(mill, pd.DataFrame([prepared(raw, mill)]))
-    X = feature_matrix(mill, frame)
-    out = {}
-    for target, meta in index[family].items():
-        model = boosted_model(mill, family, target)
-        if model is None:
-            continue
-        cols = meta.get("features") or list(X.columns)
-        aligned = pd.DataFrame({c: (X[c] if c in X.columns else 0.0) for c in cols},
-                               index=X.index).to_numpy(dtype=float)
-        out[target] = {"pred": float(np.asarray(model.predict(aligned)).ravel()[0]),
-                       "r2": float(meta.get("r2", 0.0))}
-    return out
-
-
-def predict_linear(mill, raw, family):
-    """OLS or Ridge from the committed coefficients, on the same frame the ensemble sees."""
-    table = linear_families(mill)
-    if not table:
-        return {}
-    frame = prepare_frame(mill, pd.DataFrame([prepared(raw, mill)]))
-    X = feature_matrix(mill, frame)
-    row = X.iloc[0]
-    out = {}
-    for key, spec in table.items():
-        # NaN is truthy, so `or` will not save you here; a missing feature must be 0.0
-        values = np.array([float(row[c]) if c in row.index and np.isfinite(row[c]) else 0.0
-                           for c in spec["features"]], dtype=float)
-        if family == "OLS":
-            value = spec["ols"]["intercept"] + float(np.dot(spec["ols"]["coef"], values))
-            r2 = spec["ols"]["r2"]
-        else:
-            z = (values - np.array(spec["ridge"]["scaler_mean"])) / np.array(spec["ridge"]["scaler_scale"])
-            value = spec["ridge"]["intercept"] + float(np.dot(spec["ridge"]["coef"], z))
-            r2 = spec["ridge"]["r2"]
-        if r2 < 0.15:
-            continue          # a linear fit this bad is not an answer, it is noise in MPa
-        out[key] = {"pred": float(value), "r2": float(r2)}
-    return out
-
-
-@st.cache_resource(show_spinner=False)
-def champion_plan(mill):
-    """Determines the champion model family and holdout stats per target.
-
-    Targets without a boosted artifact get None here; predict_champion then falls back
-    to the shipped joblib bundle and reports the leaderboard's own numbers. Never
-    invent a score for a target the artifacts cannot back.
-    """
-    index = boosted_index(mill)
-    plan = {}
-    for target in TARGET_LABEL[mill]:
-        best_fam, best_r2, best_rmse = None, -999.0, None
-        for fam in ("cat", "xgb", "lgbm"):
-            if fam in index and target in index[fam]:
-                r2 = float(index[fam][target].get("r2", -999.0))
-                if r2 > best_r2:
-                    best_r2 = r2
-                    best_fam = fam
-                    best_rmse = float(index[fam][target].get("rmse", 0.0))
-        if best_fam is not None:
-            plan[target] = {"family": best_fam, "r2": best_r2, "rmse": best_rmse}
-        else:
-            plan[target] = None
-    return plan
-
-
-def _importance_array(value):
-    """Accept only a 1-D numeric, finite, non-empty array; anything else is unusable."""
-    try:
-        arr = np.asarray(value, dtype=float)
-    except (TypeError, ValueError):
-        return None
-    if arr.ndim != 1 or arr.size == 0 or not np.isfinite(arr).all():
-        return None
-    return arr
-
-
-def _read_importances(model):
-    """First usable importance array a native model exposes, or None.
-
-    CatBoost's sklearn shim exposes feature_importances_ but raises on models loaded
-    from .cbm: numpy swallows that raise and hands back a 0-d object array, so each
-    accessor's output is validated and an unusable one falls through to the next.
-    """
-    for accessor in ("feature_importances_", "get_feature_importance", "feature_importance"):
-        try:
-            value = getattr(model, accessor)
-            arr = _importance_array(value() if callable(value) else value)
-        except Exception:
-            continue
-        if arr is not None:
-            return arr
-    return None
-
-
-@st.cache_data(show_spinner=False)
-def champion_importances(mill):
-    """Split importances computed from the shipped champion artifacts, per target.
-
-    Reads whatever importance API the native model exposes (sklearn-style
-    feature_importances_, CatBoost's get_feature_importance, LightGBM's Booster
-    feature_importance) and normalises to a share of total. A target whose artifact
-    exposes nothing usable is left out of the dict entirely, so the UI never has to
-    invent a number.
-    """
-    plan = champion_plan(mill)
-    out = {}
-    for target, cfg in plan.items():
-        fam = (cfg or {}).get("family")
-        if fam not in ("cat", "xgb", "lgbm"):
-            continue
-        model = boosted_model(mill, fam, target)
-        if model is None:
-            continue
-        raw = _read_importances(model)
-        if raw is None:
-            continue
-        cols = boosted_index(mill).get(fam, {}).get(target, {}).get("features")
-        if cols is None or len(cols) != raw.size or raw.size == 0:
-            continue
-        if not np.isfinite(raw).all() or raw.sum() <= 0:
-            continue
-        shares = raw / raw.sum()
-        out[target] = sorted(zip(cols, shares.tolist()), key=lambda pair: pair[1])
-    return out
-
-
-def _holdout_r2(mill, key):
-    """The shipped holdout R2 for one target, from the bootstrap report or leaderboard."""
-    try:
-        ci = ml.get_ci_data(mill)
-        if not ci.empty and "Target" in ci.columns:
-            row = ci[ci["Target"] == key]
-            if not row.empty and "Val_R2" in row.columns and pd.notna(row["Val_R2"].values[0]):
-                return float(row["Val_R2"].values[0])
-        lb = ml.get_leaderboard_data(mill)
-        if not lb.empty and "Target" in lb.columns:
-            row = lb[lb["Target"] == key]
-            if not row.empty and "Final_Val_R2" in row.columns and pd.notna(row["Final_Val_R2"].values[0]):
-                return float(row["Final_Val_R2"].values[0])
-    except Exception:
-        pass
-    return None
-
-
-def predict_champion(mill, raw):
-    """Fast, high-R2 scoring using champion native GBDT models with fallback for Z-Test."""
-    frame = prepare_frame(mill, pd.DataFrame([prepared(raw, mill)]))
-    X = feature_matrix(mill, frame)
-    plan = champion_plan(mill)
-    out = {}
-    for key in TARGET_LABEL[mill]:
-        label, unit = TARGET_LABEL[mill].get(key, (key, ""))
-        cfg = plan.get(key) or {}
-        fam = cfg.get("family")
-        value = np.nan
-        err = ""
-        if fam in ("xgb", "lgbm", "cat"):
-            model = boosted_model(mill, fam, key)
-            if model is not None:
-                meta = boosted_index(mill).get(fam, {}).get(key, {})
-                cols = meta.get("features") or list(X.columns)
-                aligned = pd.DataFrame({c: (X[c] if c in X.columns else 0.0) for c in cols},
-                                       index=X.index).to_numpy(dtype=float)
-                try:
-                    value = float(np.asarray(model.predict(aligned)).ravel()[0])
-                except Exception as exc:
-                    err = f"{type(exc).__name__}: {exc}"
-        if not np.isfinite(value):
-            bundle = ml.load_model_bundle(mill, key)
-            if bundle is not None:
-                for cols in candidate_columns(bundle, X):
-                    try:
-                        value = float(bundle["model"].predict(align(X, cols))[0])
-                        err = ""
-                        fam = "ensemble"
-                        break
-                    except Exception as exc:
-                        err = f"{type(exc).__name__}: {exc}"
-        if not np.isfinite(value) and not err:
-            err = "no scoring artifact for this target"
-        half = get_target_interval_half(mill, key, default_rmse=cfg.get("rmse"))
-        out[key] = {
-            "name": label,
-            "pred": round(value, 2) if np.isfinite(value) else float("nan"),
-            "unit": unit,
-            "ci_low": round(value - half, 2) if np.isfinite(value) else float("nan"),
-            "ci_high": round(value + half, 2) if np.isfinite(value) else float("nan"),
-            "family": fam,
-            "r2": cfg.get("r2", _holdout_r2(mill, key)),
-            "error": err
-        }
-    # coupling is applied once, in predict_selected_engine
-    return out
-
-
-def predict_selected_engine(mill, raw, engine):
-    """Dispatches prediction to the chosen engine."""
-    if engine == "Champion GBDT (Recommended)":
-        out = predict_champion(mill, raw)
-    elif engine == "Ensemble (.joblib)":
-        out = predict_one(mill, raw)
-    elif engine in ("CatBoost", "XGBoost", "LightGBM"):
-        fam_key = {"CatBoost": "cat", "XGBoost": "xgb", "LightGBM": "lgbm"}[engine]
-        boosted = predict_boosted(mill, raw, fam_key)
-        frame = prepare_frame(mill, pd.DataFrame([prepared(raw, mill)]))
-        X = feature_matrix(mill, frame)
-        ci = ml.get_ci_data(mill)
-        index = boosted_index(mill).get(fam_key, {})
-        out = {}
-        for key in TARGET_LABEL[mill]:
-            label, unit = TARGET_LABEL[mill].get(key, (key, ""))
-            if key in boosted and np.isfinite(boosted[key].get("pred", np.nan)):
-                value = boosted[key]["pred"]
-                meta = index.get(key, {})
-                half = get_target_interval_half(mill, key, default_rmse=meta.get("rmse"))
-                out[key] = {
-                    "name": label,
-                    "pred": round(value, 2),
-                    "unit": unit,
-                    "ci_low": round(value - half, 2),
-                    "ci_high": round(value + half, 2),
-                    "family": fam_key,
-                    "r2": meta.get("r2", 0.0),
-                    "error": ""
-                }
-            else:
-                bundle = ml.load_model_bundle(mill, key)
-                value = np.nan
-                if bundle is not None:
-                    for cols in candidate_columns(bundle, X):
-                        try:
-                            value = float(bundle["model"].predict(align(X, cols))[0])
-                            break
-                        except Exception:
-                            continue
-                half = ml.TARGET_CONFIG[mill][key]["tol"] * 0.5
-                out[key] = {
-                    "name": label,
-                    "pred": round(value, 2) if np.isfinite(value) else float("nan"),
-                    "unit": unit,
-                    "ci_low": round(value - half, 2) if np.isfinite(value) else float("nan"),
-                    "ci_high": round(value + half, 2) if np.isfinite(value) else float("nan"),
-                    "family": "ensemble",
-                    "r2": 0.0,
-                    "error": "" if np.isfinite(value) else f"Not available in {engine}"
-                }
-    elif engine == "OLS / Linear":
-        lin_table = linear_families(mill)
-        lin = predict_linear(mill, raw, "OLS")
-        champ = predict_champion(mill, raw)
-        out = {}
-        for key in TARGET_LABEL[mill]:
-            label, unit = TARGET_LABEL[mill].get(key, (key, ""))
-            if key in lin and np.isfinite(lin[key].get("pred", np.nan)):
-                val = lin[key]["pred"]
-                r2 = lin[key]["r2"]
-                half = ml.TARGET_CONFIG[mill][key]["tol"] * 0.5
-                out[key] = {
-                    "name": label,
-                    "pred": round(val, 2),
-                    "unit": unit,
-                    "ci_low": round(val - half, 2),
-                    "ci_high": round(val + half, 2),
-                    "family": "OLS",
-                    "r2": r2,
-                    "error": ""
-                }
-            else:
-                item = dict(champ[key])
-                item["error"] = ("no linear family is shipped for this route"
-                                 if not lin_table else "Linear R2 < 0.15 (showing Champion GBDT)")
-                out[key] = item
-    else:
-        out = predict_champion(mill, raw)
-
-    if mill == "Plate":
-        out = ml.apply_plate_normalizing_coupling(raw, out)
-    return out
-
-
-def single_target(mill, raw, engine, key):
-    """One target from the chosen engine, without letting a missing key kill the page."""
-    try:
-        preds = predict_selected_engine(mill, raw, engine)
-    except Exception as exc:  # noqa: BLE001
-        return np.nan, f"{type(exc).__name__}: {exc}"
-    res = preds.get(key)
-    if not res:
-        return np.nan, f"{engine} returned no result for {key}"
-    value = res.get("pred", np.nan)
-    if not np.isfinite(value):
-        return np.nan, res.get("error") or f"{engine} could not score {key}"
-    return float(value), ""
-
-
-def _scaled_interval(res, key, mult=1.0):
-    """Scale a prediction's 95% conformal interval around `pred` by `mult`."""
-    lo = float(res["ci_low"])
-    hi = float(res["ci_high"])
-    pred = float(res["pred"])
-    mult = float(mult)
-    if abs(mult - 1.0) < 1e-9 or not (np.isfinite(pred) and np.isfinite(lo) and np.isfinite(hi)):
-        return lo, hi
-    adj_lo = pred - max(0.0, pred - lo) * mult
-    adj_hi = pred + max(0.0, hi - pred) * mult
-    if key.startswith(("EL_", "Impact_", "Z_")):
-        adj_lo = max(0.0, adj_lo)
-    return round(adj_lo, 2), round(adj_hi, 2)
 
 
 def targets_table(mill, predictions, extras=None, engine_label="Champion GBDT",
@@ -1566,268 +661,6 @@ def schedule_inputs(mill):
                                      else "cleaned training table"))
 
     return st.session_state["schedule"]
-
-
-def _fmt_spec_value(val, step):
-    """Format a schedule value cleanly using its spec step resolution."""
-    try:
-        v = float(val)
-    except (TypeError, ValueError):
-        return html_lib.escape(str(val))
-    if not np.isfinite(v):
-        return "—"
-    if step < 0.001:
-        return f"{v:.4f}"
-    if step < 0.01:
-        return f"{v:.3f}"
-    if step < 1.0:
-        return f"{v:.2f}"
-    return f"{v:.0f}"
-
-
-def build_mill_setup_card_html(mill, raw, preds, ind, engine="Champion GBDT (Recommended)"):
-    """Build a standalone, print-ready HTML Mill Setup Card for the active schedule."""
-    raw = raw or {}
-    preds = preds or {}
-    ind = ind or physical(raw, mill)
-
-    ar3_val = ind.get("ar3") if isinstance(ind, dict) else None
-    cqr_mult, cqr_reason = explainer.adaptive_conformal_multiplier(mill, raw, ar3=ar3_val)
-    warnings, notices = explainer.check_applicability_domain(mill, raw)
-
-    frt_key = "FM_Finish_Temp" if mill == "Plate" else "Temp_FT_Avg_C"
-    finish = float(raw.get(frt_key, 0.0) or 0.0)
-    ar3_f = float(ar3_val) if ar3_val is not None and np.isfinite(ar3_val) else 0.0
-    frt_margin = finish - ar3_f
-
-    route_title = "Heavy Plate Mill" if mill == "Plate" else "Steckel Coil Mill (HRC)"
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-    status_cls = "warn" if warnings else "ok"
-    status_txt = f"EXTRAPOLATION ({len(warnings)} OOD)" if warnings else "IN-DOMAIN SCHEDULE"
-
-    # Rolling & cooling setpoints
-    setpoint_rows = []
-    for group, key, label, unit, _lo, _hi, _default, step in SPECS[mill]:
-        if group == "Chemistry":
-            continue
-        shown_unit = "°C" if unit == "C" else unit
-        val_str = _fmt_spec_value(raw[key], step) if key in raw else "—"
-        setpoint_rows.append(
-            f"<tr><td>{html_lib.escape(group)}</td>"
-            f"<td><b>{html_lib.escape(label)}</b></td>"
-            f"<td class=\"num\">{val_str} <span class=\"u\">{html_lib.escape(shown_unit)}</span></td></tr>"
-        )
-    if mill == "Plate":
-        if "Rolling_Type" in raw:
-            setpoint_rows.append(
-                f"<tr><td>Route</td><td><b>Physics rolling route</b></td>"
-                f"<td class=\"num\">{html_lib.escape(str(raw.get('Rolling_Type', 'AR')))}</td></tr>"
-            )
-        if "Delivery_Condition" in raw:
-            dc_label = "Normalised (AN)" if raw.get("Delivery_Condition") == "N" else "As-Rolled / TMCP (BN)"
-            setpoint_rows.append(
-                f"<tr><td>Route</td><td><b>Delivery condition</b></td>"
-                f"<td class=\"num\">{html_lib.escape(dc_label)}</td></tr>"
-            )
-
-    # Heat chemistry
-    chem_cells = []
-    for group, key, label, unit, _lo, _hi, _default, step in SPECS[mill]:
-        if group != "Chemistry":
-            continue
-        val_str = _fmt_spec_value(raw[key], step) if key in raw else "—"
-        chem_cells.append(
-            f"<div class=\"chem-item\"><span>{html_lib.escape(label)}</span>"
-            f"<b>{val_str}%</b></div>"
-        )
-
-    # Derived physics metrics
-    physics_items = [
-        ("Finishing margin (FRT − Ar3)", f"{frt_margin:+.1f} K", f"Ar3 {ar3_f:.1f} °C"),
-        ("Andrews Ar1", f"{float(ind.get('ar1', 0.0)):.1f} °C", "equilibrium lower"),
-        ("Pickering σ<sub>ss</sub>", f"{float(ind.get('sigma_ss', 0.0)):.1f} MPa", "solid solution"),
-        ("CE<sub>IIW</sub>", f"{float(ind.get('ce_iiw', 0.0)):.3f}", "weldability index"),
-        ("P<sub>cm</sub>", f"{float(ind.get('pcm', 0.0)):.3f}", "cold-cracking index"),
-        ("True strain (ε)", f"{float(ind.get('true_strain', 0.0)):.2f}", "log thickness ratio"),
-        ("Cooling rate proxy", f"{float(ind.get('cooling_rate', 0.0)):.2f}", "route proxy"),
-    ]
-    physics_html = "".join(
-        f"<div class=\"phys-item\"><span>{lbl}</span><b>{val}</b><em>{sub}</em></div>"
-        for lbl, val, sub in physics_items
-    )
-
-    # Certified property predictions
-    prop_rows = []
-    for group, keys in TARGET_GROUPS[mill]:
-        group_rows = []
-        for key in keys:
-            res = preds.get(key)
-            if not res or not np.isfinite(res.get("pred", np.nan)):
-                continue
-            label, unit = TARGET_LABEL[mill].get(key, (res.get("name", key), res.get("unit", "")))
-            tol = ml.TARGET_CONFIG.get(mill, {}).get(key, {}).get("tol", 0.0)
-            ci_lo, ci_hi = _scaled_interval(res, key, cqr_mult)
-            fam = html_lib.escape(str(res.get("family", "") or ""))
-            fam_tag = f"<span class=\"tag\">{fam}</span>" if fam else ""
-            note = res.get("note", "")
-            note_html = f"<div class=\"subnote\">{html_lib.escape(str(note))}</div>" if note else ""
-            group_rows.append(
-                f"<tr><td>{html_lib.escape(label)} {fam_tag}{note_html}</td>"
-                f"<td class=\"num\"><b>{float(res['pred']):.1f}</b> <span class=\"u\">{html_lib.escape(unit)}</span></td>"
-                f"<td class=\"num\">{ci_lo:.1f} – {ci_hi:.1f} <span class=\"u\">{html_lib.escape(unit)}</span></td>"
-                f"<td class=\"num\">±{tol:g} {html_lib.escape(unit)}</td></tr>"
-            )
-        if group_rows:
-            prop_rows.append(f"<tr class=\"grp\"><td colspan=\"4\">{html_lib.escape(group)}</td></tr>")
-            prop_rows.extend(group_rows)
-
-    warn_block = ""
-    if warnings:
-        items = "".join(
-            f"<li><code>{html_lib.escape(str(w['param']))}</code> = {float(w['val']):.3g} "
-            f"({html_lib.escape(str(w['direction']))}, bound {float(w['bound']):.3g})</li>"
-            for w in warnings
-        )
-        warn_block = f"<div class=\"alert warn\"><b>Extrapolation warnings (P01–P99):</b><ul>{items}</ul></div>"
-
-    notice_block = ""
-    if notices:
-        items = "".join(f"<li>{html_lib.escape(str(n).replace('**', ''))}</li>" for n in notices)
-        notice_block = f"<div class=\"alert info\"><b>Domain notices:</b><ul>{items}</ul></div>"
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mill Setup Card — {html_lib.escape(route_title)}</title>
-<style>
-  @page {{ size: A4; margin: 12mm; }}
-  * {{ box-sizing: border-box; }}
-  body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0b0d10; background: #fff; margin: 0; padding: 24px; line-height: 1.45; }}
-  .wrap {{ max-width: 920px; margin: 0 auto; }}
-  .hdr {{ display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0b0d10; padding-bottom: 12px; margin-bottom: 16px; }}
-  .kicker {{ font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: {ACCENT}; font-weight: 700; }}
-  h1 {{ margin: 4px 0; font-size: 22px; letter-spacing: -.02em; }}
-  .meta {{ font-size: 12px; color: #4b5563; }}
-  .pill {{ display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; border-radius: 4px; }}
-  .pill.ok {{ background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }}
-  .pill.warn {{ background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }}
-  .print-btn {{ margin-top: 8px; font-size: 12px; padding: 5px 12px; border: 1px solid #d1d5db; border-radius: 4px; background: #f9fafb; cursor: pointer; }}
-  .sec {{ font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #4b5563; font-weight: 700; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; margin: 18px 0 10px; }}
-  .grid-2 {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
-  th {{ font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #6b7280; text-align: left; padding: 6px; border-bottom: 1px solid #e5e7eb; background: #fafbfc; }}
-  th.num, td.num {{ text-align: right; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }}
-  td {{ padding: 5px 6px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }}
-  tr.grp td {{ font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: {ACCENT}; font-weight: 700; padding-top: 10px; background: #fff; border-bottom: 1px solid #e5e7eb; }}
-  .u {{ color: #6b7280; font-size: 11px; font-weight: 400; }}
-  .tag {{ display: inline-block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; padding: 1px 5px; border: 1px solid #e5e7eb; border-radius: 3px; color: #4b5563; margin-left: 4px; }}
-  .subnote {{ font-size: 11px; color: #6b7280; }}
-  .chem-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }}
-  .chem-item, .phys-item {{ border: 1px solid #e5e7eb; border-radius: 4px; padding: 6px 8px; background: #fafbfc; }}
-  .chem-item span, .phys-item span {{ display: block; font-size: 10.5px; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }}
-  .chem-item b, .phys-item b {{ font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #0b0d10; }}
-  .phys-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }}
-  .phys-item em {{ display: block; font-style: normal; font-size: 10.5px; color: #6b7280; }}
-  .cqr-note {{ margin-top: 10px; padding: 8px 12px; border-left: 3px solid {ACCENT}; background: #f8fafc; font-size: 12.5px; }}
-  .alert {{ margin-top: 10px; padding: 8px 12px; border-radius: 4px; font-size: 12px; }}
-  .alert.warn {{ background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }}
-  .alert.info {{ background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }}
-  .alert ul {{ margin: 4px 0 0 16px; padding: 0; }}
-  .foot {{ margin-top: 16px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #6b7280; }}
-  @media print {{
-    body {{ padding: 0; }}
-    .no-print {{ display: none !important; }}
-    .card-block {{ break-inside: avoid; }}
-  }}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="hdr">
-    <div>
-      <div class="kicker">Mill Setup &amp; Certification Card</div>
-      <h1>{html_lib.escape(route_title)} ({html_lib.escape(mill)})</h1>
-      <div class="meta">Scoring engine: <b>{html_lib.escape(str(engine))}</b> &middot; Generated {html_lib.escape(stamp)}</div>
-    </div>
-    <div style="text-align:right;">
-      <span class="pill {status_cls}">{html_lib.escape(status_txt)}</span><br>
-      <button class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
-    </div>
-  </div>
-
-  <div class="grid-2 card-block">
-    <div>
-      <div class="sec">Rolling &amp; Cooling Setpoints</div>
-      <table>
-        <thead><tr><th>Stage</th><th>Parameter</th><th class="num">Setpoint</th></tr></thead>
-        <tbody>{''.join(setpoint_rows)}</tbody>
-      </table>
-    </div>
-    <div>
-      <div class="sec">Heat Chemistry (wt%)</div>
-      <div class="chem-grid">{''.join(chem_cells)}</div>
-    </div>
-  </div>
-
-  <div class="card-block">
-    <div class="sec">Derived Physics Metrics</div>
-    <div class="phys-grid">{physics_html}</div>
-  </div>
-
-  <div class="card-block">
-    <div class="sec">Certified Property Predictions &amp; Adaptive 95% Conformal Intervals</div>
-    <table>
-      <thead><tr><th>Property</th><th class="num">Predicted</th><th class="num">95% Conformal Interval</th><th class="num">Cert. Tolerance</th></tr></thead>
-      <tbody>{''.join(prop_rows)}</tbody>
-    </table>
-    <div class="cqr-note">
-      <b>Adaptive Conformal Multiplier (CQR): {cqr_mult:.2f}&times;</b> &mdash; {html_lib.escape(cqr_reason)}.
-      Nominal split-conformal half-widths are scaled by this factor to reflect local domain density and Ar<sub>3</sub> proximity.
-    </div>
-    {warn_block}
-    {notice_block}
-  </div>
-
-  <div class="foot">Build: {html_lib.escape(BUILD)}</div>
-</div>
-</body>
-</html>"""
-
-
-def _schedule_compare_rows(mill, raw, preds, ind, baseline):
-    """Build comparison rows (Schedule B current vs Schedule A pinned baseline)."""
-    b_raw = baseline.get("raw") or {}
-    b_preds = baseline.get("preds") or {}
-    b_ind = baseline.get("ind") or {}
-
-    frt_key = "FM_Finish_Temp" if mill == "Plate" else "Temp_FT_Avg_C"
-    cur_margin = float(raw.get(frt_key, 0.0)) - float(ind.get("ar3", 0.0))
-    base_margin = float(b_raw.get(frt_key, 0.0)) - float(b_ind.get("ar3", 0.0))
-
-    specs = [
-        ("YS_BN", "Yield strength (YS_BN)", "MPa", ".1f",
-         preds.get("YS_BN", {}).get("pred", np.nan), b_preds.get("YS_BN", {}).get("pred", np.nan)),
-        ("TS_BN", "Tensile strength (TS_BN)", "MPa", ".1f",
-         preds.get("TS_BN", {}).get("pred", np.nan), b_preds.get("TS_BN", {}).get("pred", np.nan)),
-        ("EL_BN", "Elongation (EL_BN)", "%", ".1f",
-         preds.get("EL_BN", {}).get("pred", np.nan), b_preds.get("EL_BN", {}).get("pred", np.nan)),
-        ("CE_IIW", "Carbon equivalent (CE_IIW)", "", ".3f",
-         ind.get("ce_iiw", np.nan), b_ind.get("ce_iiw", np.nan)),
-        ("FRT_Ar3", "Finishing margin (FRT − Ar3)", "K", ".1f",
-         cur_margin, base_margin),
-    ]
-    rows = []
-    for key, label, unit, fmt, cur_val, base_val in specs:
-        cur_f = float(cur_val) if cur_val is not None else np.nan
-        base_f = float(base_val) if base_val is not None else np.nan
-        delta = cur_f - base_f if (np.isfinite(cur_f) and np.isfinite(base_f)) else np.nan
-        rows.append({
-            "key": key, "label": label, "unit": unit, "fmt": fmt,
-            "baseline": base_f, "current": cur_f, "delta": delta,
-        })
-    return rows
 
 
 def _render_schedule_compare_card(mill, raw, preds, ind, baseline):
@@ -2200,78 +1033,6 @@ def view_spec_check(mill, raw, engine="Champion GBDT (Recommended)"):
                     unsafe_allow_html=True)
 
 
-def iso_line_value(mill, label, target, thickness, rolling_type="AR"):
-    """Spec-required minimum for `target` at a merged spec+grade tier (pure helper).
-
-    Resolves the picker label ("ASTM A 572 50") through spec_checker.spec_grade_options and
-    reads the tier's requirements via optimizer.spec_requirements (chemistry=None: the limit
-    itself does not depend on the candidate chemistry). Returns float(required) for the
-    FIRST min-type requirement of the drawn target, or None when the tier is unmatched or
-    carries no min-type requirement for it. Max-type ceilings (CE, S, P, and range specs'
-    upper TS bounds) are deliberately skipped: an iso-line of a ceiling is drawn as a
-    "keep-out" region, not a spec floor, and the overlay targets floor compliance only.
-    """
-    _labels, lookup = sc.spec_grade_options()
-    pair = lookup.get(label)
-    if pair is None:
-        return None
-    spec, grade = pair
-    try:
-        reqs, _info = optimizer.spec_requirements(spec, grade, float(thickness), mill,
-                                                  rolling_type=rolling_type, chemistry=None)
-    except Exception:  # noqa: BLE001 - a malformed workbook row must never break the surface
-        return None
-    for req in reqs:
-        if req.get("key") == target and req.get("direction") == "min":
-            try:
-                val = float(req.get("required"))
-            except (TypeError, ValueError):
-                continue
-            if np.isfinite(val):
-                return val
-    return None
-
-
-def _sync_tb_thickness_frame(mill, frame, swept_keys, raw_has_ratio=False):
-    """Update derived transfer-bar thickness when sweeping TB_Ratio or gauge."""
-    gauge_col = "Plate_T_mm" if mill == "Plate" else "Coil_T_mm"
-    tb_col = "TB_Thickness_mm" if mill == "Plate" else "TB_Thick_mm"
-    swept = set(swept_keys or ())
-    if "TB_Ratio" in frame.columns and gauge_col in frame.columns and (
-        "TB_Ratio" in swept or (gauge_col in swept and raw_has_ratio)
-    ):
-        frame[tb_col] = (
-            pd.to_numeric(frame["TB_Ratio"], errors="coerce")
-            * pd.to_numeric(frame[gauge_col], errors="coerce")
-        )
-    return frame
-
-
-def surface_ood_mask(mill, xs, ys, x_key, y_key, base):
-    """Out-of-envelope boolean mask over the 2-D contour grid (pure helper).
-
-    True where a grid point sweeps either axis outside the historical P01-P99 envelope of
-    models/applicability_domain.json — the same source view_simulator checks through
-    explainer.check_applicability_domain / optimizer.ood_mask. All-False when the domain
-    carries no usable entry for the swept axes, so callers can skip the shading silently.
-    """
-    xs = np.asarray(xs, dtype=float)
-    ys = np.asarray(ys, dtype=float)
-    nx, ny = len(xs), len(ys)
-    frame = pd.DataFrame([dict(base) for _ in range(nx * ny)])
-    frame[x_key] = np.repeat(xs, ny)
-    frame[y_key] = np.tile(ys, nx)
-    has_ratio = "TB_Ratio" in (base or {})
-    _sync_tb_thickness_frame(mill, frame, (x_key, y_key), raw_has_ratio=has_ratio)
-    ood_keys = [x_key, y_key]
-    gauge_col = "Plate_T_mm" if mill == "Plate" else "Coil_T_mm"
-    tb_col = "TB_Thickness_mm" if mill == "Plate" else "TB_Thick_mm"
-    if tb_col in frame.columns and ("TB_Ratio" in (x_key, y_key) or (gauge_col in (x_key, y_key) and has_ratio)):
-        ood_keys.append(tb_col)
-    mask = optimizer.ood_mask(mill, frame, ood_keys)
-    return mask.to_numpy(dtype=bool).reshape(nx, ny)
-
-
 _SURFACE_DEV_MODE_MAP = {
     "Conservative lower bound (P05)": "p05",
     "Nominal (center)": "nominal",
@@ -2483,40 +1244,6 @@ def view_surface(mill, raw, engine="Champion GBDT (Recommended)"):
                 f'schedule at {here:.1f} {unit}.{dev_note}</div>', unsafe_allow_html=True)
 
 
-HEADER_SWEEP_SIGN = {"TS_BN": 1, "YS_BN": 1, "EL_BN": -1, "TS_AN": -1, "YS_AN": -1,
-                     "EL_AN": 1, "Impact_0C": 1, "Impact_m20C": 1, "Impact_m40C": 1}
-
-
-def monotone_guardrail(scores, x_key, mill):
-    """Isotonic correction of a header sweep: residual GBDT tree noise removed per
-    physically-defensible sign. Targets with an ambiguous sign are left untouched."""
-    if mill != "Plate" or x_key != "ACC_Laminar_Header":
-        return scores
-    from scipy.optimize import isotonic_regression
-    out = scores.copy()
-    for key, sign in HEADER_SWEEP_SIGN.items():
-        if key not in out.columns:
-            continue
-        y = pd.to_numeric(out[key], errors="coerce").to_numpy(dtype=float)
-        fit = isotonic_regression(y, increasing=(sign > 0))
-        out[key] = fit.x if hasattr(fit, "x") else fit
-    return out
-
-
-@st.cache_data(show_spinner=False)
-def _slice_scores(mill, x_key, xs, engine, raw_tuple, couple_post=False):
-    """One vectorised pass: sweep X, hold everything else, score every target."""
-    raw_dict = dict(raw_tuple)
-    frame = pd.DataFrame([raw_dict for _ in range(len(xs))])
-    frame[x_key] = np.asarray(xs, dtype=float)
-    _sync_tb_thickness_frame(mill, frame, (x_key,), raw_has_ratio=("TB_Ratio" in raw_dict))
-    if mill == "Plate" and couple_post and x_key == "ACC_Laminar_Header":
-        frame["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
-            frame["FM_Finish_Temp"], frame[x_key], frame["Plate_T_mm"])
-    scores = score_frame(mill, frame, engine=engine)
-    return monotone_guardrail(scores, x_key, mill)
-
-
 def _surface_slice(mill, raw, engine, keys, labels, limits, axes, dev_controls=None):
     """1D X-Y slice: X = any numeric input, Y = one or more properties."""
     c = st.columns([1.5, 2.6, 1.0], vertical_alignment="bottom")
@@ -2694,98 +1421,6 @@ def _surface_slice(mill, raw, engine, keys, labels, limits, axes, dev_controls=N
     st.markdown(f'<div class="note">{note}</div>', unsafe_allow_html=True)
 
 
-def template_bytes(mill):
-    cols = [row[1] for row in SPECS[mill]]
-    blank = pd.DataFrame([{c: row[6] for c, row in zip(cols, SPECS[mill])}])
-    buf = io.BytesIO()
-    blank.to_excel(buf, index=False, engine="openpyxl")
-    return buf.getvalue()
-
-
-def capability_resample(mill, raw, target, lsl, usl, samples, bands,
-                        engine="Champion GBDT (Recommended)"):
-    """Monte-Carlo capability study over the drifting band, as one plain result dict.
-
-    Resamples each named input uniformly inside ± band, scores every sampled schedule
-    through the mill's feature module, and returns the capability summary. It is pure
-    apart from score_frame (no Streamlit calls), so the Capability tab and the Modal
-    function in modal_app.py run this same body: the reported Cp/Cpk cannot drift between
-    the local and the remote path. The RNG is seeded, so the sampled schedule is identical
-    wherever the study runs.
-
-    Keys: error (str or None), points (the sampled inputs that scored, one column per
-    band), scored (the scored values), mean, sd, cp, cpk, oos (out-of-spec percent),
-    sigma_model, cpk_total, target, unit, lsl, usl, bands, n_points.
-    """
-    label, unit = TARGET_LABEL[mill].get(target, (target, ""))
-    bands = {str(key): float(band) for key, band in (bands or {}).items()}
-    samples = max(int(samples), 1)
-    lsl, usl = float(lsl), float(usl)
-    blank = {"error": None, "points": pd.DataFrame(), "scored": np.array([], dtype=float),
-             "mean": np.nan, "sd": np.nan, "cp": np.nan, "cpk": np.nan, "oos": np.nan,
-             "sigma_model": np.nan, "cpk_total": np.nan, "target": target, "unit": unit,
-             "lsl": lsl, "usl": usl, "bands": dict(bands), "n_points": 0}
-
-    rng = np.random.default_rng(42)
-    frame = pd.DataFrame([dict(raw) for _ in range(samples)])
-    band_items = list(bands.items())
-    if len(band_items) >= 2:
-        # Gaussian copula so co-varying mill temperatures (rho=0.55) and process/chemistry
-        # variables (rho=0.30) drift together while preserving exact uniform [-band, +band] marginals.
-        thermal_keys = {
-            "FM_Temp_Before_Rolling", "FM_Finish_Temp", "ACC_Temp_Post_Laminar",
-            "Temp_Transfer_Bar_C", "Temp_FT_Avg_C", "Temp_CT_Top_C", "Temp_CT_Bot_C",
-        } | {row[1] for row in SPECS.get(mill, ()) if row[3] == "C"}
-        keys = [k for k, _ in band_items]
-        d = len(keys)
-        corr = np.eye(d, dtype=float)
-        for i in range(d):
-            for j in range(i + 1, d):
-                rho = 0.55 if (keys[i] in thermal_keys and keys[j] in thermal_keys) else 0.30
-                corr[i, j] = rho
-                corr[j, i] = rho
-        chol = np.linalg.cholesky(corr)
-        z = rng.standard_normal((samples, d)) @ chol.T
-        erf_vec = np.frompyfunc(math.erf, 1, 1)
-        u = 0.5 * (1.0 + erf_vec(z / math.sqrt(2.0)).astype(float))
-        u = np.clip(u, 0.0, 1.0)
-        for idx, (key, band) in enumerate(band_items):
-            centre = float(raw[key])
-            frame[key] = centre + (2.0 * u[:, idx] - 1.0) * band
-    else:
-        for key, band in band_items:
-            centre = float(raw[key])
-            frame[key] = rng.uniform(centre - band, centre + band, samples)
-    _sync_tb_thickness_frame(mill, frame, bands.keys(), raw_has_ratio=("TB_Ratio" in raw))
-    scored_frame = score_frame(mill, frame, engine=engine)
-    if target not in scored_frame.columns:
-        return dict(blank, error=f"{label} cannot be scored with the {engine} engine "
-                                 "(no linear fit clears the R² floor for it). Switch engine "
-                                 "or property.")
-    scored_all = np.asarray(pd.to_numeric(scored_frame[target], errors="coerce"), dtype=float)
-    keep = np.isfinite(scored_all)
-    scored = scored_all[keep]
-    if scored.size < 30:
-        return dict(blank, error="Too few scoring points came back: widen the band or "
-                                 "change property.")
-    points = frame.loc[keep, [key for key in bands if key in frame.columns]].reset_index(drop=True)
-
-    mean, sd = float(np.mean(scored)), float(np.std(scored, ddof=1))
-    cp = (usl - lsl) / (6 * sd) if sd > 0 else float("inf")
-    cpk = min(usl - mean, mean - lsl) / (3 * sd) if sd > 0 else float("inf")
-    oos = float(np.mean((scored < lsl) | (scored > usl)) * 100)
-    # the sampled band only carries process drift; the model's own residual is a separate
-    # source of spread and belongs in a certification decision
-    sigma_model = get_target_interval_half(mill, target) / 1.96
-    sigma_total = float(np.sqrt(sd ** 2 + sigma_model ** 2))
-    cpk_total = min(usl - mean, mean - lsl) / (3 * sigma_total) if sigma_total > 0 else float("inf")
-
-    return {"error": None, "points": points, "scored": scored, "mean": mean, "sd": sd,
-            "cp": float(cp), "cpk": float(cpk), "oos": oos, "sigma_model": float(sigma_model),
-            "cpk_total": float(cpk_total), "target": target, "unit": unit,
-            "lsl": lsl, "usl": usl, "bands": dict(bands), "n_points": int(scored.size)}
-
-
 def _render_capability_result(mill, res, source):
     """Render one capability outcome: the source caption, metrics, histogram and band fits.
 
@@ -2956,50 +1591,6 @@ def _upload_key(uploaded):
     return "|".join(parts)
 
 
-def _batch_frame_notes(mill, frame):
-    """Input-level notices for an uploaded sheet: rows outside the envelope, rows with no chemistry.
-
-    Returned as (level, text) pairs so a rerun can replay the same warnings from session
-    state without re-reading the sheet. Neither notice depends on the scores.
-    """
-    notes = []
-    check_frame = frame
-    tb_col = "TB_Thickness_mm" if mill == "Plate" else "TB_Thick_mm"
-    gauge_col = "Plate_T_mm" if mill == "Plate" else "Coil_T_mm"
-    if tb_col not in check_frame.columns and "TB_Ratio" in check_frame.columns and gauge_col in check_frame.columns:
-        check_frame = frame.copy()
-        check_frame[tb_col] = (
-            pd.to_numeric(check_frame["TB_Ratio"], errors="coerce")
-            * pd.to_numeric(check_frame[gauge_col], errors="coerce")
-        )
-    domain = explainer.get_applicability_domain().get(mill, {})
-    if domain:
-        outside = pd.Series(0, index=check_frame.index)
-        for param, bounds in domain.items():
-            if param not in check_frame.columns:
-                continue
-            p01, p99 = bounds.get("p01"), bounds.get("p99")
-            if p01 is None or p99 is None:
-                continue
-            values = pd.to_numeric(check_frame[param], errors="coerce")
-            outside = outside + ((values < p01) | (values > p99)).fillna(False).astype(int)
-        ood_rows = int((outside > 0).sum())
-        if ood_rows:
-            notes.append(("warning", f"{ood_rows:,} of {len(frame):,} rows sit outside the "
-                                     f"historical P01–P99 envelope on at least one input: those "
-                                     f"predictions are extrapolation and should be read as such."))
-
-    chem_cols = [c for c in frame.columns if c.startswith("Chem_")]
-    if chem_cols:
-        blank_chem = int(frame[chem_cols].isna().all(axis=1).sum())
-        if blank_chem:
-            notes.append(("warning", f"{blank_chem:,} row(s) carry no chemistry at all: every "
-                                     f"element was imputed, so those predictions describe a "
-                                     f"hypothetical heat, not one you measured. Fill the "
-                                     f"chemistry columns before certifying anything."))
-    return notes
-
-
 def _render_batch_notes(notes):
     for level, text in notes or []:
         if level == "warning":
@@ -3107,16 +1698,6 @@ def view_batch(mill, engine="Champion GBDT (Recommended)"):
               "n_rows": int(len(frame)), "source": source, "engine": engine}
     st.session_state[state_key] = stored
     _render_batch_result(mill, stored, replay=False)
-
-
-def retrain_template_bytes(mill):
-    """Headers the retrain tab expects: an id, the mill's raw inputs, and one measured column."""
-    cols = ["Heat_ID"] + [row[1] for row in SPECS[mill]] + ["Measured"]
-    row = {"Heat_ID": "HEAT-0001", "Measured": ""}
-    row.update({row_[1]: row_[6] for row_ in SPECS[mill]})
-    buf = io.BytesIO()
-    pd.DataFrame([row], columns=cols).to_excel(buf, index=False, engine="openpyxl")
-    return buf.getvalue()
 
 
 def read_log():
@@ -3316,19 +1897,6 @@ rolling parameters, and any values beyond these boundaries represent extrapolati
                 "both executed notebooks. The campaign sheets themselves are not published.")
     c2.markdown("**Author**  \nSulaeman Daniswara Mulya Putera, process and metallurgical engineer, "
                 "steel hot rolling. [LinkedIn](https://www.linkedin.com/in/daniswaramp)")
-
-
-@st.cache_data
-def load_val_predictions(mill):
-    """Loads held-out actual vs predicted records for parity chart audits."""
-    fname = "validation_predictions.csv" if mill == "Plate" else "hrc_validation_predictions.csv"
-    p = os.path.join(os.path.dirname(APP_DIR), mill, "reports", fname)
-    if os.path.exists(p):
-        try:
-            return pd.read_csv(p)
-        except Exception:
-            return pd.DataFrame()
-    return pd.DataFrame()
 
 
 def view_diagnostics(mill):

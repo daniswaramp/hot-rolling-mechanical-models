@@ -21,9 +21,36 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt -r api/requirements.txt
           pip install pytest
+
+      - name: Check api.main imports zero streamlit
+        run: python -c "import sys; sys.path.insert(0,'app'); import api.main; assert 'streamlit' not in sys.modules"
 
       - name: Run the test suite
         # the two zero-leakage tests skip without the private cleaned tables; everything else runs
         run: python -m pytest tests -q --no-header
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Typecheck, lint, and production build
+        run: |
+          npx next typegen
+          npm run typecheck
+          npm run lint
+          npm run build

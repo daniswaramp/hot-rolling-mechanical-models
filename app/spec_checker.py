@@ -10,7 +10,12 @@ import re
 import sys
 import numpy as np
 import pandas as pd
-import streamlit as st
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.cache import cache_data  # noqa: E402
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_DIR = os.path.dirname(APP_DIR)
@@ -233,7 +238,7 @@ def parse_limit(val):
     return None, s
 
 
-@st.cache_data(show_spinner=False)
+@cache_data(show_spinner=False)
 def load_specifications():
     """Load and clean the Specification sheet from SPECIFICATION LIST.xlsx.
 

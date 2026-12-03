@@ -251,8 +251,11 @@ def score_batch(mill, frame, engine="Champion GBDT (Recommended)"):
             return pd.read_parquet(io.BytesIO(scored)), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    import app_ref
-    return app_ref.get_app_module().score_frame(mill, frame, engine=engine), "local"
+    if "streamlit_app" in sys.modules or hasattr(sys.modules.get("__main__"), "SPECS"):
+        import app_ref
+        return app_ref.get_app_module().score_frame(mill, frame, engine=engine), "local"
+    from api.core.scoring import score_frame as _score_frame
+    return _score_frame(mill, frame, engine=engine), "local"
 
 
 def capability(mill, raw, target, lsl, usl, samples, bands,
@@ -281,5 +284,8 @@ def capability(mill, raw, target, lsl, usl, samples, bands,
             return _remote(CAPABILITY_FN, payload), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    import app_ref
-    return app_ref.get_app_module().capability_resample(**payload), "local"
+    if "streamlit_app" in sys.modules or hasattr(sys.modules.get("__main__"), "SPECS"):
+        import app_ref
+        return app_ref.get_app_module().capability_resample(**payload), "local"
+    from api.core.capability import capability_resample as _cap_resample
+    return _cap_resample(**payload), "local"

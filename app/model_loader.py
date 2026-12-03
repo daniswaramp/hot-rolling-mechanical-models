@@ -4,12 +4,18 @@ Provides namespace-safe unpickling for Plate (script.ml.*) and HRC (ml.*) artifa
 cached model singletons, feature computation, and real-time inference.
 """
 
+import logging
 import os
 import sys
 import joblib
 import numpy as np
 import pandas as pd
-import streamlit as st
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from api.core.cache import cache_data, cache_resource  # noqa: E402
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(APP_DIR)
@@ -55,7 +61,7 @@ TARGET_CONFIG = {
 }
 
 
-@st.cache_resource(show_spinner="Loading metallurgical models...")
+@cache_resource(show_spinner="Loading metallurgical models...")
 def load_model_bundle(mill_type: str, target_key: str, use_tuned: bool = True):
     """
     Loads model bundle from disk.
@@ -74,11 +80,11 @@ def load_model_bundle(mill_type: str, target_key: str, use_tuned: bool = True):
     try:
         return joblib.load(model_path)
     except Exception as e:
-        st.warning(f"Failed to load {mill_type} model for {target_key}: {e}")
+        logging.warning("Failed to load %s model for %s: %s", mill_type, target_key, e)
         return None
 
 
-@st.cache_data
+@cache_data
 def get_ci_data(mill_type: str) -> pd.DataFrame:
     """Reads 95% Bootstrap Confidence Interval report."""
     if mill_type == "Plate":
@@ -91,7 +97,7 @@ def get_ci_data(mill_type: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data
+@cache_data
 def get_conformal_intervals(mill_type: str) -> pd.DataFrame:
     """Reads 95% Split-Conformal Prediction Interval report."""
     csv_path = os.path.join(REPO_ROOT, mill_type, "reports", "conformal_intervals.csv")
@@ -100,7 +106,7 @@ def get_conformal_intervals(mill_type: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data
+@cache_data
 def get_leaderboard_data(mill_type: str) -> pd.DataFrame:
     """Reads model comparison leaderboard."""
     if mill_type == "Plate":
@@ -117,7 +123,7 @@ def get_leaderboard_data(mill_type: str) -> pd.DataFrame:
     return pd.DataFrame()
 
 
-@st.cache_data
+@cache_data
 def get_nlr_formulas(mill_type: str) -> str:
     """Reads fitted non-linear constitutive formulas."""
     fname = "nlr_constitutive_formulas.txt" if mill_type == "Plate" else "hrc_nlr_constitutive_formulas.txt"

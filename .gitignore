@@ -3,6 +3,8 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 .env
+.env.*
+!.env.example
 streamlit.log
 Plate/csv/
 HRC/csv/
@@ -13,3 +15,5 @@ catboost_info/
 # never commit credentials; Streamlit Cloud secrets are configured in its dashboard
 .streamlit/secrets.toml
 .modal.toml
+.vercel/
+web/.vercel/

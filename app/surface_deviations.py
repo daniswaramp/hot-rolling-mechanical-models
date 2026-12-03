@@ -16,11 +16,12 @@ import sys
 
 import numpy as np
 import pandas as pd
-import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
+REPO_ROOT = os.path.dirname(APP_DIR)
+for _p in (APP_DIR, REPO_ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import physics  # noqa: E402 - read-only post-laminar thermal coupling
 
@@ -120,10 +121,14 @@ _FALLBACK_UI_META = {
 
 # ----------------------------------------------------------------------------- internal helpers
 def _app():
-    """Resolve the active streamlit_app module lazily without circular imports."""
-    import app_ref  # noqa: PLC0415
+    """Resolve the active scoring module lazily without circular imports."""
+    if "streamlit_app" in sys.modules or hasattr(sys.modules.get("__main__"), "SPECS"):
+        import app_ref  # noqa: PLC0415
 
-    return app_ref.get_app_module()
+        return app_ref.get_app_module()
+    from api.core import runtime as _core  # noqa: PLC0415
+
+    return _core
 
 
 def _validate_mill(mill):
@@ -653,6 +658,8 @@ def _field_widget_meta(key, base_default, spec_by_key):
 
 
 def _render_deviation_grid(mill, defaults_map, scale, spec_by_key):
+    import streamlit as st  # noqa: PLC0415
+
     cols = st.columns(3)
     out = {}
     for idx, (key, base_val) in enumerate(defaults_map.items()):
@@ -678,6 +685,8 @@ def _render_deviation_grid(mill, defaults_map, scale, spec_by_key):
 
 def render_deviation_controls(mill, spec_rows):
     """Render collapsible mill tolerance controls and return ``(enabled, deviations_dict, display_mode, n_draws)``."""
+    import streamlit as st  # noqa: PLC0415
+
     _validate_mill(mill)
     spec_rows = list(spec_rows or [])
     spec_by_key = {row[1]: row for row in spec_rows if len(row) >= 7}

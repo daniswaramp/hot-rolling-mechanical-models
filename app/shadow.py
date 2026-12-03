@@ -27,12 +27,12 @@ import sys
 
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
-import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
+REPO_ROOT = os.path.dirname(APP_DIR)
+for _p in (APP_DIR, REPO_ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import remote_jobs  # noqa: E402
 try:
@@ -50,13 +50,12 @@ GLOBAL_BIAS_OPTION = "Global route bias"
 
 
 def _app():
-    """The Streamlit app module, resolved on first use (it imports this module at boot).
-
-    Resolved through app_ref so a `streamlit run` entry (the script executes as
-    __main__) is reused instead of re-imported and re-executed.
-    """
-    import app_ref  # noqa: PLC0415 - avoids the import cycle
-    return app_ref.get_app_module()
+    """The scoring module, resolved on first use without circular imports."""
+    if "streamlit_app" in sys.modules or hasattr(sys.modules.get("__main__"), "SPECS"):
+        import app_ref  # noqa: PLC0415 - avoids the import cycle
+        return app_ref.get_app_module()
+    from api.core import runtime as _core  # noqa: PLC0415
+    return _core
 
 
 def template_frame(mill):
@@ -180,6 +179,8 @@ def view_shadow(mill, raw, engine=DEFAULT_ENGINE):
     its outcome is kept in ``st.session_state[f"shadow_{mill}"]``, so a rerun replays the
     stored calibration and never rescoring the sheet on its own.
     """
+    import streamlit as st  # noqa: PLC0415
+
     _app().section("digital shadow")
     st.markdown('<div class="note">Upload schedules whose mechanical results have already been '
                 'measured. The app scores them, takes measured minus predicted for every '
@@ -242,6 +243,9 @@ def view_shadow(mill, raw, engine=DEFAULT_ENGINE):
 
 def _render_calibration(mill, raw, stored, engine):
     """Render one stored calibration: source, per-target bias, per-grade bias, optional preview."""
+    import plotly.graph_objects as go  # noqa: PLC0415
+    import streamlit as st  # noqa: PLC0415
+
     result = stored.get("result") or {}
     calibration = result.get("calibration") or {}
     by_grade = result.get("by_grade") or {}

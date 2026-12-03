@@ -21,13 +21,12 @@ import sys
 
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
-import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
+REPO_ROOT = os.path.dirname(APP_DIR)
+for _p in (APP_DIR, REPO_ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import physics  # noqa: E402
 import spec_checker as sc  # noqa: E402
@@ -86,10 +85,14 @@ DEFAULT_TARGETS = {
 
 
 def _app():
-    """Resolve the active streamlit_app module lazily without circular imports."""
-    import app_ref  # noqa: PLC0415
+    """Resolve the active scoring module lazily without circular imports."""
+    if "streamlit_app" in sys.modules or hasattr(sys.modules.get("__main__"), "SPECS"):
+        import app_ref  # noqa: PLC0415
 
-    return app_ref.get_app_module()
+        return app_ref.get_app_module()
+    from api.core import runtime as _core  # noqa: PLC0415
+
+    return _core
 
 
 def _rgba(hex_color, alpha):
@@ -99,10 +102,14 @@ def _rgba(hex_color, alpha):
 
 
 def _section(label):
+    import streamlit as st  # noqa: PLC0415
+
     st.markdown(f'<div class="section"><span>{label}</span><i></i></div>', unsafe_allow_html=True)
 
 
 def _prune_widget_key(key, options):
+    import streamlit as st  # noqa: PLC0415
+
     if key in st.session_state and st.session_state[key] not in options:
         del st.session_state[key]
 
@@ -602,6 +609,8 @@ def _default_window(mill, key, cur_val, lo, hi, kind):
 
 
 def _apply_spec_prefill(mill, chosen_label, lookup, median_t):
+    import streamlit as st  # noqa: PLC0415
+
     spec, grade = lookup[chosen_label]
     targets, info = extract_spec_targets(spec, grade, median_t, mill)
     if targets is None:
@@ -626,6 +635,8 @@ def _feasibility_pill(rate_pct):
 
 
 def _render_kpi_strip(res):
+    import streamlit as st  # noqa: PLC0415
+
     s = res["summary"]
     rate = float(s["joint_pass_rate_pct"])
     pill_text, pill_cls, fg, bg, bdr = _feasibility_pill(rate)
@@ -655,6 +666,9 @@ def _render_kpi_strip(res):
 
 
 def _histograms_figure(res):
+    import plotly.graph_objects as go  # noqa: PLC0415
+    from plotly.subplots import make_subplots  # noqa: PLC0415
+
     df = res["samples_df"]
     targets = res["targets"]
     quantiles = res["summary"]["target_quantiles"]
@@ -754,6 +768,8 @@ def _histograms_figure(res):
 
 
 def _scatter_figure(res, x_key, y_key, label_map, unit_map):
+    import plotly.graph_objects as go  # noqa: PLC0415
+
     df = res["samples_df"]
     pass_mask = df["joint_pass"].to_numpy(dtype=bool)
 
@@ -825,6 +841,8 @@ def _scatter_figure(res, x_key, y_key, label_map, unit_map):
 
 
 def _failure_breakdown_figure(res):
+    import plotly.graph_objects as go  # noqa: PLC0415
+
     counts = res["summary"]["failure_counts"]
     n = max(1, res["n_samples"])
     modes = list(FAILURE_MODES)
@@ -865,6 +883,8 @@ def _failure_breakdown_figure(res):
 
 
 def _sensitivity_figure(res):
+    import plotly.graph_objects as go  # noqa: PLC0415
+
     sens = list(res["sensitivity"])
     ordered = list(reversed(sens))  # largest driver at top of horizontal bar chart
     labels = [
@@ -919,6 +939,8 @@ def _sensitivity_figure(res):
 
 
 def _render_feasibility_result(mill, res):
+    import streamlit as st  # noqa: PLC0415
+
     if res.get("error"):
         st.error(res["error"])
         return
@@ -997,6 +1019,8 @@ def _render_feasibility_result(mill, res):
 # ----------------------------------------------------------------------------- interactive view
 def view_ranged_feasibility(mill, raw, engine="Champion GBDT (Recommended)"):
     """Interactive Ranged Process Feasibility (Monte Carlo) view for Plate and HRC."""
+    import streamlit as st  # noqa: PLC0415
+
     if mill not in ("Plate", "HRC"):
         st.error(f"Unsupported route: {mill!r}")
         return

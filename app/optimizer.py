@@ -11,7 +11,6 @@ import sys
 import time
 import numpy as np
 import pandas as pd
-import streamlit as st
 
 # NOTE: xgboost / catboost are intentionally NOT imported at module level —
 # they add hundreds of MB of committed private memory and only the boosted
@@ -1576,15 +1575,16 @@ def _erf_vec(x):
 
 
 def _gauge_spec(mill):
-    """(lo, hi, step) of the gauge row, taken from the app's own spec table when it is loaded.
-
-    streamlit_app imports this module, so its SPECS table is in sys.modules by the time the
-    UI gets here; reading the live row keeps the Monte-Carlo gauge band on the same step as
-    the number input. GAUGE_SPEC is the same row for every path that has no app to ask.
-    """
+    """(lo, hi, step) of the gauge row, taken from the app's own spec table when available."""
     name = "Plate_T_mm" if mill == "Plate" else "Coil_T_mm"
     module = sys.modules.get("streamlit_app")
     rows = getattr(module, "SPECS", {}).get(mill, []) if module is not None else []
+    if not rows:
+        try:
+            from api.core.specs import SPECS as _CORE_SPECS  # noqa: PLC0415
+            rows = _CORE_SPECS.get(mill, [])
+        except ImportError:
+            rows = []
     for row in rows:
         if len(row) >= 8 and row[1] == name:
             try:
@@ -1849,6 +1849,8 @@ def _render_recipe_card(mill, chosen, requirements, k, meta, elapsed_text, n_eva
     the two modes cannot drift apart in how they describe a recipe. ``meta`` carries the few
     scalars that are not part of a row (spec, grade, thickness, rolling type).
     """
+    import streamlit as st  # noqa: PLC0415
+
     entry_col, finish_col = ENTRY_COL[mill], FINISH_COL[mill]
     thickness = float(meta.get("thickness", 0.0))
     rolling_type = meta.get("rolling_type", "AR")
@@ -1965,6 +1967,7 @@ def _render_optimizer_result(mill: str, res: dict, requirements, k: float, elaps
     ``source`` is where the search actually ran ("modal" or "local"): it is captioned under
     the recipe card so the operator can see whether those numbers came off Modal.
     """
+    import streamlit as st  # noqa: PLC0415
     entry_col, finish_col = ENTRY_COL[mill], FINISH_COL[mill]
 
     if res.get("error"):
@@ -2061,6 +2064,8 @@ def _render_pareto_result(mill: str, res: dict, requirements, k: float, elapsed,
     Renders from the stored result alone and never recomputes, so the submit path and a plain
     rerun that replays st.session_state[f"opt_result_{mill}"] produce identical output.
     """
+    import streamlit as st  # noqa: PLC0415
+
     if res.get("error"):
         st.error(res["error"])
         st.caption(remote_compute.source_label(source, "pareto"))
@@ -2181,6 +2186,8 @@ def _render_robust_result(mill: str, res: dict, requirements, k: float, elapsed,
     Renders from the stored result alone and never recomputes, exactly like the deterministic
     renderer, so a rerun replays it without spending another Modal call.
     """
+    import streamlit as st  # noqa: PLC0415
+
     if res.get("error"):
         st.error(res["error"])
         st.caption(remote_compute.source_label(source, "robust"))
@@ -2509,6 +2516,8 @@ def triage_specs_for_heat(mill, raw, thickness=None, k=1.0, max_specs=20, step=2
 
 def _render_ladle_triage(mill: str, raw: dict, thickness: float, k: float):
     """Outside-form expander scanning all workbook specs for the locked sidebar ladle."""
+    import streamlit as st  # noqa: PLC0415
+
     triage_key = f"opt_triage_result_{mill}"
     with st.expander("Ladle-in-hand triage: find specifications certifiable with current sidebar chemistry",
                      expanded=False):
@@ -2578,6 +2587,8 @@ def _submit_and_render_optimizer(mill, raw, labels, chosen_spec, chosen_grade, t
                                  calc_mode, alpha, entry_range, finish_range, ct_range,
                                  cooling, headers_range, k, result_key):
     """Execute one submitted optimizer form calculation, cache it, and render the result."""
+    import streamlit as st  # noqa: PLC0415
+
     derived_chemistry = False
     if slab_choice == AUTO_CHEMISTRY:
         chemistries = auto_templates
@@ -2734,6 +2745,8 @@ def view_optimizer(mill: str, raw: dict, engine: str = "Champion GBDT (Recommend
     rerun never spends another Modal call and never recomputes.
     """
     raw = dict(raw)
+    import streamlit as st  # noqa: PLC0415
+
     st.markdown('<div class="section"><span>inverse setpoint search</span><i></i></div>',
                 unsafe_allow_html=True)
     st.markdown('<div class="note">Recipe search against the spec at the 95% conformal bound. '
