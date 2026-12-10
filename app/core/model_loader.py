@@ -11,10 +11,11 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.dirname(APP_DIR)
-PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
-HRC_SCRIPT_DIR = os.path.join(REPO_ROOT, "HRC", "script")
+from core import paths
+
+REPO_ROOT = paths.REPO_ROOT
+PLATE_DIR = paths.PLATE_DIR
+HRC_SCRIPT_DIR = paths.HRC_SCRIPT_DIR
 
 # Register path roots for unpickling:
 # - Plate models pickled under 'script.ml.*' resolve from PLATE_DIR
@@ -135,7 +136,7 @@ def compute_physical_indicators(raw_dict: dict, mill_type: str) -> dict:
     Reads the shared formulas from app/physics.py and clips the inputs to the same bounds the
     mill's feature module applies, so the card agrees with what a model actually sees.
     """
-    import physics as ph
+    from core import physics as ph
 
     def num(key, default):
         try:

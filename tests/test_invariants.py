@@ -18,7 +18,7 @@ for p in [REPO_ROOT, APP_DIR, PLATE_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import model_loader as ml
+from core import model_loader as ml
 import streamlit_app as app
 
 

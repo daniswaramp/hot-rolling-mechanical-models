@@ -117,7 +117,7 @@ def recipe_search(mill, raw, thickness, requirements, chemistries, entry_range,
     """The inverse-optimizer recipe search, running the local selection math verbatim."""
     _enter_repo()
     _warm_models()
-    import optimizer  # noqa: PLC0415 - imported after sys.path is set up
+    from core import optimizer  # noqa: PLC0415 - imported after sys.path is set up
 
     return optimizer.run_recipe_search(
         mill, raw, thickness, requirements, chemistries, entry_range, finish_range,
@@ -131,7 +131,7 @@ def pareto_frontier(mill, raw, thickness, requirements, chemistries, entry_range
     """The non-dominated recipe frontier, running the local frontier math verbatim."""
     _enter_repo()
     _warm_models()
-    import optimizer  # noqa: PLC0415 - imported after sys.path is set up
+    from core import optimizer  # noqa: PLC0415 - imported after sys.path is set up
 
     return optimizer.pareto_frontier(
         mill, raw, thickness, requirements, chemistries, entry_range, finish_range,
@@ -146,7 +146,7 @@ def robust_recipe(mill, raw, thickness, requirements, chemistries, entry_range,
     """The robust (Monte-Carlo CVaR) recipe, running the local study math verbatim."""
     _enter_repo()
     _warm_models()
-    import optimizer  # noqa: PLC0415 - imported after sys.path is set up
+    from core import optimizer  # noqa: PLC0415 - imported after sys.path is set up
 
     return optimizer.robust_recipe(
         mill, raw, thickness, requirements, chemistries, entry_range, finish_range,

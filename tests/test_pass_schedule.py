@@ -23,8 +23,8 @@ for p in [REPO_ROOT, APP_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import pass_schedule as ps  # noqa: E402
-import spec_checker as sc  # noqa: E402
+from core import pass_schedule as ps  # noqa: E402
+from core import spec_checker as sc  # noqa: E402
 import streamlit_app as app  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
@@ -221,7 +221,7 @@ def test_tab_registers_after_shadow_and_about_stays_last():
 
 def test_pass_schedule_never_imports_modal():
     """The tab is pure local numpy: no modal, no remote dispatch anywhere in the module."""
-    path = os.path.join(APP_DIR, "pass_schedule.py")
+    path = os.path.join(APP_DIR, "core", "pass_schedule.py")
     with open(path, "r", encoding="utf-8") as handle:
         src = handle.read()
     tree = ast.parse(src)

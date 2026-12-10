@@ -50,7 +50,6 @@ Deployment of the remote side: see ``modal_jobs.py`` at the repository root
 
 import io
 import os
-import sys
 from datetime import datetime, timezone
 
 import numpy as np
@@ -66,9 +65,6 @@ DEFAULT_ENGINE = "Champion GBDT (Recommended)"
 
 TOKEN_KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
 
 # False = not attempted yet, None = the package is not installed, module = available.
 # A failed import is not cached by Python itself, so remember the outcome here.
@@ -182,7 +178,7 @@ def grid_spec(mill, axes, grid_sizes):
     Read on both paths (here and inside ``modal_jobs.build_atlas``) so the remote grid and a
     local fallback cover identical geometry.
     """
-    import app_ref  # noqa: PLC0415 - the heavy module, resolved only when a build runs
+    from core import app_ref  # noqa: PLC0415 - the heavy module, resolved only when a build runs
 
     rows = {row[1]: row for row in app_ref.get_app_module().SPECS[mill]}
     axes = [str(key) for key in axes]
@@ -211,7 +207,7 @@ def atlas_frame(mill, raw, axes, grid_sizes, engine=DEFAULT_ENGINE):
     """
     import itertools  # noqa: PLC0415
 
-    import app_ref  # noqa: PLC0415
+    from core import app_ref  # noqa: PLC0415
 
     app_module = app_ref.get_app_module()
     spec = grid_spec(mill, axes, grid_sizes)
@@ -344,7 +340,7 @@ def shadow_calibration(mill, csv_bytes, engine=DEFAULT_ENGINE):
     the predictions. Models are read, never written: this is a measurement of bias, not a
     refit.
     """
-    import app_ref  # noqa: PLC0415
+    from core import app_ref  # noqa: PLC0415
 
     frame = pd.read_csv(io.BytesIO(csv_bytes))
     if frame.empty:

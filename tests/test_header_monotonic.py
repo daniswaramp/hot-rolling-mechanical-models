@@ -18,7 +18,7 @@ for p in [REPO_ROOT, APP_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import physics
+from core import physics
 import streamlit_app as sa
 
 

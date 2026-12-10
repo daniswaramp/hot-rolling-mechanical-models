@@ -22,19 +22,14 @@ module-level import here would close the cycle.
 """
 
 import importlib
-import os
-import sys
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
 
-import remote_jobs  # noqa: E402
+from core import remote_jobs  # noqa: E402
 try:
     importlib.reload(remote_jobs)
 except Exception:  # noqa: BLE001
@@ -55,7 +50,7 @@ def _app():
     Resolved through app_ref so a `streamlit run` entry (the script executes as
     __main__) is reused instead of re-imported and re-executed.
     """
-    import app_ref  # noqa: PLC0415 - avoids the import cycle
+    from core import app_ref  # noqa: PLC0415 - avoids the import cycle
     return app_ref.get_app_module()
 
 

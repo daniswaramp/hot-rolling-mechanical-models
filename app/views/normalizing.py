@@ -13,8 +13,6 @@ active app module lazily through ``app_ref.get_app_module()``.
 """
 
 import html as html_lib
-import os
-import sys
 
 import numpy as np
 import pandas as pd
@@ -22,11 +20,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
 
-import normalizing_physics as np_phys  # noqa: E402
+from core import normalizing_physics as np_phys  # noqa: E402
 
 # ----------------------------------------------------------------------------- palette & styling
 INK = "#0b0d10"
@@ -90,7 +85,7 @@ WATERFALL_LABELS = [
 
 def _app():
     """Resolve the active streamlit_app module lazily without circular imports."""
-    import app_ref  # noqa: PLC0415
+    from core import app_ref  # noqa: PLC0415
 
     return app_ref.get_app_module()
 

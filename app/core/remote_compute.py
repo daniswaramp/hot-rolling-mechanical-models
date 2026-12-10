@@ -37,7 +37,6 @@ Deployment of the remote side: see ``modal_app.py`` at the repository root
 
 import io
 import os
-import sys
 
 import pandas as pd
 
@@ -58,9 +57,6 @@ CALC_LABELS = {
 
 TOKEN_KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
 
 # False = not attempted yet, None = the package is not installed, module = available.
 # A failed import is not cached by Python itself, so remember the outcome here.
@@ -183,7 +179,7 @@ def recipe_search(mill, raw, thickness, requirements, chemistries, entry_range,
                            headers_range=headers_range, ct_range=ct_range, k=k), "modal"
         except Exception as exc:  # noqa: BLE001 - any remote failure falls back
             _fallback(exc)
-    import optimizer
+    from core import optimizer
     return optimizer.run_recipe_search(
         mill, raw, thickness, requirements, chemistries, entry_range, finish_range,
         cooling=cooling, headers_range=headers_range, ct_range=ct_range, k=k), "local"
@@ -206,7 +202,7 @@ def pareto_search(mill, raw, thickness, requirements, chemistries, entry_range,
                            step=step, max_points=max_points), "modal"
         except Exception as exc:  # noqa: BLE001 - any remote failure falls back
             _fallback(exc)
-    import optimizer
+    from core import optimizer
     return optimizer.pareto_frontier(
         mill, raw, thickness, requirements, chemistries, entry_range, finish_range,
         cooling=cooling, headers_range=headers_range, ct_range=ct_range, k=k,
@@ -231,7 +227,7 @@ def robust_recipe(mill, raw, thickness, requirements, chemistries, entry_range,
                            n_candidates=n_candidates), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    import optimizer
+    from core import optimizer
     return optimizer.robust_recipe(
         mill, raw, thickness, requirements, chemistries, entry_range, finish_range,
         cooling=cooling, headers_range=headers_range, ct_range=ct_range, k=k, step=step,
@@ -251,7 +247,7 @@ def score_batch(mill, frame, engine="Champion GBDT (Recommended)"):
             return pd.read_parquet(io.BytesIO(scored)), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    import app_ref
+    from core import app_ref
     return app_ref.get_app_module().score_frame(mill, frame, engine=engine), "local"
 
 
@@ -281,5 +277,5 @@ def capability(mill, raw, target, lsl, usl, samples, bands,
             return _remote(CAPABILITY_FN, payload), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    import app_ref
+    from core import app_ref
     return app_ref.get_app_module().capability_resample(**payload), "local"

@@ -18,8 +18,8 @@ for p in [REPO_ROOT, APP_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import normalizing as norm_ui  # noqa: E402
-import normalizing_physics as np_phys  # noqa: E402
+from views import normalizing as norm_ui  # noqa: E402
+from core import normalizing_physics as np_phys  # noqa: E402
 import streamlit_app as app  # noqa: E402
 
 SAMPLE_PLATE_CHEM = {
@@ -286,8 +286,8 @@ def test_tab_registers_after_pass_schedule_and_before_about():
 
 def test_normalizing_modules_respect_import_boundaries():
     for filename, forbidden in (
-        ("normalizing.py", ("modal", "remote_compute", "remote_jobs", "streamlit_app")),
-        ("normalizing_physics.py", ("modal", "remote_compute", "remote_jobs", "streamlit", "streamlit_app")),
+        ("views/normalizing.py", ("modal", "remote_compute", "remote_jobs", "streamlit_app")),
+        ("core/normalizing_physics.py", ("modal", "remote_compute", "remote_jobs", "streamlit", "streamlit_app")),
     ):
         path = os.path.join(APP_DIR, filename)
         with open(path, "r", encoding="utf-8") as handle:

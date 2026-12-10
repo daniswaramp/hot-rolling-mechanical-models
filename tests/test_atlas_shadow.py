@@ -36,7 +36,7 @@ def test_app_ref_resolves_running_main_module(monkeypatch):
     st.set_page_config and raises StreamlitSetPageConfigMustBeFirstCommandError)."""
     import types
 
-    import app_ref
+    from core import app_ref
 
     fake_main = types.ModuleType("__main__")
     fake_main.SPECS = {"Plate": []}
@@ -50,14 +50,14 @@ def test_app_ref_prefers_imported_module_over_bare_main(monkeypatch):
 
     import streamlit_app  # noqa: F401
 
-    import app_ref
+    from core import app_ref
 
     monkeypatch.setitem(sys.modules, "__main__", types.ModuleType("__main__"))
     assert app_ref.get_app_module() is streamlit_app
 
 
 def test_app_ref_never_imports_streamlit_app_when_present(monkeypatch):
-    import app_ref
+    from core import app_ref
 
     calls = []
 
@@ -74,9 +74,9 @@ def test_app_ref_never_imports_streamlit_app_when_present(monkeypatch):
     app_ref.get_app_module()
     assert calls == [], "get_app_module re-imported streamlit_app"
 
-import atlas
-import remote_jobs
-import shadow
+from core import atlas
+from core import remote_jobs
+from core import shadow
 import streamlit_app as app
 
 MILLS = ["Plate", "HRC"]
@@ -438,7 +438,7 @@ def test_shadow_update_falls_back_to_local(no_credentials):
 
 def test_remote_jobs_never_imports_modal_at_module_level():
     """The public demo has to import this module on a machine with no Modal install at all."""
-    path = os.path.join(APP_DIR, "remote_jobs.py")
+    path = os.path.join(APP_DIR, "core", "remote_jobs.py")
     with open(path, "r", encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
     for node in tree.body:

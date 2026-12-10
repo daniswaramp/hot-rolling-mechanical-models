@@ -35,8 +35,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-import physics       # noqa: E402 - read-only: Pickering sigma_ss
-import precipitation  # noqa: E402 - read-only: SOLUBILITY dict + solution_temperature
+from core import physics       # noqa: E402 - read-only: Pickering sigma_ss
+from core import precipitation  # noqa: E402 - read-only: SOLUBILITY dict + solution_temperature
 
 INK, HAIR, GRID, MUTED = "#0b0d10", "#e5e7eb", "#f1f2f4", "#6b7280"
 ACCENT = "#1746c8"          # GRP brand blue, same token as the app stylesheet

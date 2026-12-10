@@ -20,7 +20,7 @@ for p in [REPO_ROOT, APP_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import precipitation as ppt  # noqa: E402
+from core import precipitation as ppt  # noqa: E402
 
 # typical microalloyed HSLA chemistry (wt%)
 CHEM = {"C": 0.18, "N": 0.005, "Nb": 0.03, "Ti": 0.002, "V": 0.05, "Al": 0.03}

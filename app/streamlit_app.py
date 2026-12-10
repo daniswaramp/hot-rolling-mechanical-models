@@ -51,64 +51,64 @@ def _maybe_reload(mod):
     return mod
 
 
-import model_loader as ml  # noqa: E402
+from core import model_loader as ml  # noqa: E402
 _maybe_reload(ml)
 
-import spec_checker as sc  # noqa: E402
+from core import spec_checker as sc  # noqa: E402
 _maybe_reload(sc)
 
-import explainer  # noqa: E402
+from core import explainer  # noqa: E402
 _maybe_reload(explainer)
 
-import optimizer  # noqa: E402
+from core import optimizer  # noqa: E402
 _maybe_reload(optimizer)
 
-import constraints as cons  # noqa: E402
+from core import constraints as cons  # noqa: E402
 _maybe_reload(cons)
 
-import training_stats as ts  # noqa: E402
+from core import training_stats as ts  # noqa: E402
 _maybe_reload(ts)
 
-import grade_templates as gt  # noqa: E402
+from core import grade_templates as gt  # noqa: E402
 _maybe_reload(gt)
 
-import trend_stats as tst  # noqa: E402
+from core import trend_stats as tst  # noqa: E402
 _maybe_reload(tst)
 
-import physics  # noqa: E402
+from core import physics  # noqa: E402
 _maybe_reload(physics)
 
-import precipitation  # noqa: E402
+from core import precipitation  # noqa: E402
 _maybe_reload(precipitation)
 
 # Heavy calculation dispatch (Modal when configured, this process otherwise). Importing it is
 # free: the modal package inside it is only imported when a calculation is actually asked for.
-import remote_compute  # noqa: E402
+from core import remote_compute  # noqa: E402
 _maybe_reload(remote_compute)
 
 # What-if atlas (stored four-axis response grid) and digital shadow (bias against measured
 # results). Importing either is free: modal is only imported inside remote_jobs when a build
 # or a calibration is actually asked for, and both modules import this one lazily.
-import atlas  # noqa: E402
+from core import atlas  # noqa: E402
 _maybe_reload(atlas)
 
-import shadow  # noqa: E402
+from core import shadow  # noqa: E402
 _maybe_reload(shadow)
 
 # Pass schedule recrystallization & penetration screening. Importing it is free: the tab is
 # closed-form numpy behind its own submit button and imports precipitation read-only.
-import pass_schedule  # noqa: E402
+from core import pass_schedule  # noqa: E402
 _maybe_reload(pass_schedule)
 
 # Furnace normalizing thermal, precipitate dissolution/pinning & Modal-calibrated physics.
-import normalizing  # noqa: E402
+from views import normalizing  # noqa: E402
 _maybe_reload(normalizing)
 
 # Ranged Monte Carlo process feasibility & surface uncertainty deviation bands.
-import feasibility  # noqa: E402
+from core import feasibility  # noqa: E402
 _maybe_reload(feasibility)
 
-import surface_deviations  # noqa: E402
+from core import surface_deviations  # noqa: E402
 _maybe_reload(surface_deviations)
 
 st.set_page_config(

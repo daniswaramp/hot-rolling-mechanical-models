@@ -16,8 +16,9 @@ import os
 
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DOMAIN_PATH = os.path.join(os.path.dirname(APP_DIR), "models", "applicability_domain.json")
+from core import paths
+
+DOMAIN_PATH = os.path.join(paths.MODELS_DIR, "applicability_domain.json")
 
 # role -> (input key, label)
 WINDOW_KEYS = {

@@ -10,15 +10,15 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from core import paths
+
 # NOTE: xgboost / lightgbm / catboost are intentionally NOT imported at module
 # level — each adds hundreds of MB of committed private memory and only the
 # TreeSHAP attribution path needs them. They are imported inside
 # compute_tree_shap_attribution on first use (Python caches them per process).
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.dirname(APP_DIR)
-MODELS_DIR = os.path.join(REPO_ROOT, "models")
-BOOSTED_DIR = os.path.join(MODELS_DIR, "boosted_out")
+MODELS_DIR = paths.MODELS_DIR
+BOOSTED_DIR = paths.BOOSTED_DIR
 
 
 @st.cache_data

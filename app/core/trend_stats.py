@@ -10,9 +10,9 @@ import os
 
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP_DIR)
-BUNDLE_PATH = os.path.join(ROOT, "models", "trend_stats.json")
+from core import paths
+
+BUNDLE_PATH = os.path.join(paths.MODELS_DIR, "trend_stats.json")
 
 THICKNESS = {"Plate": "Plate_T_mm", "HRC": "Coil_T_mm"}
 

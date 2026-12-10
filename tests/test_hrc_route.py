@@ -23,11 +23,11 @@ for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import model_loader as ml  # noqa: E402
+from core import model_loader as ml  # noqa: E402
 import streamlit_app as app  # noqa: E402
-import explainer  # noqa: E402
-import constraints as cons  # noqa: E402
-import physics  # noqa: E402
+from core import explainer  # noqa: E402
+from core import constraints as cons  # noqa: E402
+from core import physics  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
 SCORE_ENGINES = ["Champion GBDT (Recommended)", "CatBoost", "XGBoost", "LightGBM",
@@ -262,7 +262,7 @@ def test_infer_rolling_route_physics_rules():
 
 def test_delivery_condition_decoupled_from_rolling_type():
     """Spec checking reads Delivery_Condition independently of Rolling_Type, plus BUILD stamp."""
-    import spec_checker as sc
+    from core import spec_checker as sc
 
     assert app.BUILD == "2026-11-20 · Ranged feasibility · surface ± deviations · TB_Ratio · pure-physics route"
     raw_tmcp_ar = dict(app.defaults("Plate"), Rolling_Type="TMCP", Delivery_Condition="AR")

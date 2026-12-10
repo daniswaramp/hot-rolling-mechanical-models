@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 APP_DIR = os.path.join(ROOT, "app")
 sys.path.insert(0, APP_DIR)
 
-import training_stats as ts  # noqa: E402
+from core import training_stats as ts  # noqa: E402
 
 OUT = os.path.join(ROOT, "models", "trend_stats.json")
 

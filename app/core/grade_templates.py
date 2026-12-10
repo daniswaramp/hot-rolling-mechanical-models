@@ -13,9 +13,9 @@ import os
 
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP_DIR)
-BUNDLE_PATH = os.path.join(ROOT, "models", "grade_templates.json")
+from core import paths
+
+BUNDLE_PATH = os.path.join(paths.MODELS_DIR, "grade_templates.json")
 
 MANUAL = "— manual entry —"
 SIMULATOR = "— simulator chemistry —"

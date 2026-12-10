@@ -15,9 +15,9 @@ for p in [REPO_ROOT, APP_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import feasibility as feas  # noqa: E402
-import physics  # noqa: E402
-import spec_checker as sc  # noqa: E402
+from core import feasibility as feas  # noqa: E402
+from core import physics  # noqa: E402
+from core import spec_checker as sc  # noqa: E402
 import streamlit_app as app  # noqa: E402
 
 
@@ -86,7 +86,7 @@ def _default_ranges(mill, wide=False):
 
 # ------------------------------------------------------------------ 1. Import boundary
 def test_feasibility_respects_import_boundaries():
-    path = os.path.join(APP_DIR, "feasibility.py")
+    path = os.path.join(APP_DIR, "core", "feasibility.py")
     with open(path, "r", encoding="utf-8") as fh:
         tree = ast.parse(fh.read())
     forbidden = ("modal", "remote_compute", "remote_jobs", "streamlit_app")
@@ -380,7 +380,7 @@ def test_view_ranged_feasibility_apptest_prefill_and_submit():
 import sys
 sys.path.insert(0, {APP_DIR!r})
 import streamlit_app as app
-import feasibility as feas
+from core import feasibility as feas
 
 feas.view_ranged_feasibility("HRC", app.defaults("HRC"), engine="Champion GBDT (Recommended)")
 """

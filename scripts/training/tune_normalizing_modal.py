@@ -118,7 +118,7 @@ def _build_benchmark_frame(templates: dict, n_schedules: int = 1800, seed: int =
     """Build a 1,800-schedule stratified benchmark spanning every shipped grade."""
     import numpy as np
     import pandas as pd
-    import physics as ph
+    from core import physics as ph
 
     rng = np.random.default_rng(seed)
     grades_dict = templates.get("grades", {})
@@ -214,7 +214,7 @@ def _build_benchmark_frame(templates: dict, n_schedules: int = 1800, seed: int =
 def _extract_physics_matrix(frame, t_soak_ref_c: float = 910.0, soak_min_per_mm_ref: float = 0.6):
     """Evaluate normalizing_physics at nominal plant soak and build feature matrices."""
     import numpy as np
-    import normalizing_physics as np_phys
+    from core import normalizing_physics as np_phys
 
     n = len(frame)
     # Columns matching PARAM_ORDER[1:]: sigma_ss, inv_sqrt_d_mm, ce_iiw, c_wt, v_reprecip_wt, nb_dissolved_wt, cr_air_k_s
@@ -425,7 +425,7 @@ def _audit_plant_data(tuned_calib: dict, t_soak_ref_c: float, soak_min_per_mm_re
     """Read-only check against /data/plate_rolling_2026_cleaned.csv if mounted with AN rows."""
     import numpy as np
     import pandas as pd
-    import normalizing_physics as np_phys
+    from core import normalizing_physics as np_phys
 
     csv_path = "/data/plate_rolling_2026_cleaned.csv"
     if not os.path.exists(csv_path):
@@ -512,7 +512,7 @@ def tune_against_an_models():
     from sklearn.model_selection import GroupShuffleSplit
 
     root = _enter_repo()
-    import normalizing_physics as np_phys
+    from core import normalizing_physics as np_phys
     import streamlit_app
 
     t_soak_ref_c = 910.0

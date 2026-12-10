@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_DIR = os.path.dirname(APP_DIR)
-SPEC_FILE_PATH = os.path.join(PROJECT_DIR, "specification-list", "SPECIFICATION LIST.xlsx")
+from core import paths
+
+SPEC_FILE_PATH = paths.SPEC_FILE_PATH
 
 # Chemical mapping: (app_key, col_min, col_max, label)
 CHEM_ELEMENTS = [

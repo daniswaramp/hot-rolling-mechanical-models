@@ -13,24 +13,24 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from core import paths
+
 # NOTE: xgboost / catboost are intentionally NOT imported at module level —
 # they add hundreds of MB of committed private memory and only the boosted
 # model loading inside score_targets.from_boosted needs them (lightgbm was
 # already lazy there). Imports happen on first use; Python caches per process.
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.dirname(APP_DIR)
-MODELS_DIR = os.path.join(REPO_ROOT, "models")
-BOOSTED_DIR = os.path.join(MODELS_DIR, "boosted_out")
+MODELS_DIR = paths.MODELS_DIR
+BOOSTED_DIR = paths.BOOSTED_DIR
 
-import model_loader as ml
-import spec_checker as sc
-import constraints as cons
-import grade_templates as gt
-import physics as ph
+from core import model_loader as ml
+from core import spec_checker as sc
+from core import constraints as cons
+from core import grade_templates as gt
+from core import physics as ph
 # Heavy-calculation dispatch (Modal when configured, this process otherwise). Importing this
 # module does not import modal; see app/remote_compute.py.
-import remote_compute
+from core import remote_compute
 
 
 def route_for(mill: str, finish_temp: float, headers: float) -> str:
@@ -825,7 +825,7 @@ def ood_mask(mill, frame, keys):
     path stays cheap, and a missing envelope excludes nothing.
     """
     try:
-        import explainer as expl
+        from core import explainer as expl
         domain = expl.get_applicability_domain().get(mill, {})
     except Exception:
         domain = {}

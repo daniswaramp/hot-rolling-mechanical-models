@@ -19,17 +19,13 @@ import sys
 
 import numpy as np
 
-_APP_DIR = os.path.dirname(os.path.abspath(__file__))
-_REPO_ROOT = os.path.dirname(_APP_DIR)
-if _APP_DIR not in sys.path:
-    sys.path.insert(0, _APP_DIR)
-
-import physics as _physics  # noqa: E402 - NumPy-only read-only helper module
+from core import paths
+from core import physics as _physics  # NumPy-only read-only helper module
 
 _PPT_MOD = None
 _CALIB_CACHE = {}
 
-DEFAULT_CALIBRATION_PATH = os.path.join(_REPO_ROOT, "models", "normalizing_calibration.json")
+DEFAULT_CALIBRATION_PATH = os.path.join(paths.MODELS_DIR, "normalizing_calibration.json")
 
 # Physical constants for Ostwald ripening and Burke-Turnbull Zener-pinned grain growth
 _R_GAS = 8.314                 # J / (mol * K)
@@ -114,13 +110,11 @@ def _ppt():
     global _PPT_MOD
     if _PPT_MOD is not None:
         return _PPT_MOD
-    existing = sys.modules.get("precipitation") or sys.modules.get("app.precipitation")
+    existing = sys.modules.get("core.precipitation")
     if existing is not None:
         _PPT_MOD = existing
         return _PPT_MOD
-    if _APP_DIR not in sys.path:
-        sys.path.insert(0, _APP_DIR)
-    import precipitation as ppt  # noqa: PLC0415
+    from core import precipitation as ppt  # noqa: PLC0415
     _PPT_MOD = ppt
     return _PPT_MOD
 

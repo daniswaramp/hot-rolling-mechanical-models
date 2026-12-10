@@ -25,7 +25,7 @@ for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import optimizer as opt  # noqa: E402
+from core import optimizer as opt  # noqa: E402
 
 
 # --------------------------------------------------------------------------- builders
@@ -184,7 +184,7 @@ def test_plate_grid_search_smoke_a572_gr50_16mm():
     if not os.path.isdir(boosted) or not os.listdir(boosted):
         pytest.skip("models/boosted_out artifacts missing")
 
-    import spec_checker as sc
+    from core import spec_checker as sc
 
     spec = next((s for s in sc.get_available_specs() if "A 572" in s), None)
     if spec is not None:
@@ -222,7 +222,7 @@ def test_slab_band_caption_every_template_never_raises():
     gt.band returns two element-keyed dicts with mismatched key sets, so the caption
     must iterate their intersection. Every shipped template must render a string.
     """
-    import grade_templates as gt
+    from core import grade_templates as gt
 
     names = gt.names()
     assert names, "no grade templates shipped"
@@ -246,7 +246,7 @@ def test_view_optimizer_has_no_zip_over_band():
     """The crashing construct must not return."""
     import inspect
 
-    from optimizer import _slab_band_text  # noqa: F401  (exists)
+    from core.optimizer import _slab_band_text  # noqa: F401  (exists)
     src = inspect.getsource(opt)
     assert "zip(*gt.band(" not in src
 
@@ -257,7 +257,7 @@ def test_spec_grade_options_labels_and_roundtrip():
     label maps back to the exact (spec, grade) pair. The workbook writes the JIS
     grade as "SS 400", so the label reads "JIS G 3101 SS 400" and norm_key() is
     what lets a picker default match "SS400"."""
-    import spec_checker as sc
+    from core import spec_checker as sc
 
     labels, lookup = sc.spec_grade_options()
     assert labels, "no spec+grade options built from the shipped workbook"
@@ -709,7 +709,7 @@ def test_perturbation_draws_correlated_thermal_copula_preserves_bounds_and_seed(
 # ----------------------------------------------------------- ladle-in-hand order triage
 def test_triage_specs_for_heat_plate_and_hrc_smoke_and_sorting(boosted_models):
     """Real-model ladle triage ranks certifiable matching specs descending by worst margin."""
-    import spec_checker as sc
+    from core import spec_checker as sc
 
     if not sc.spec_available():
         pytest.skip("specification workbook missing")
@@ -747,7 +747,7 @@ def test_triage_specs_for_heat_plate_and_hrc_smoke_and_sorting(boosted_models):
 
 def test_triage_specs_for_heat_filters_thickness_chemistry_and_k(monkeypatch):
     """triage_specs_for_heat enforces thickness bounds, locked chemistry limits, k, and max_specs."""
-    import spec_checker as sc
+    from core import spec_checker as sc
 
     mock_specs = pd.DataFrame([
         {"SPEC": "SPEC_EASY", "GRADE": "A", "SUPPLY CONDITION": "AR",

@@ -20,9 +20,9 @@ for p in [REPO_ROOT, APP_DIR]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import physics  # noqa: E402
-import spec_checker as sc  # noqa: E402
-import explainer  # noqa: E402
+from core import physics  # noqa: E402
+from core import spec_checker as sc  # noqa: E402
+from core import explainer  # noqa: E402
 import streamlit_app as sa  # noqa: E402
 
 

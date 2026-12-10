@@ -11,18 +11,13 @@ resolve the active app module lazily via ``app_ref.get_app_module()``.
 """
 
 import math
-import os
-import sys
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-if APP_DIR not in sys.path:
-    sys.path.insert(0, APP_DIR)
 
-import physics  # noqa: E402 - read-only post-laminar thermal coupling
+from core import physics  # noqa: E402 - read-only post-laminar thermal coupling
 
 # ----------------------------------------------------------------------------- defaults
 DEFAULT_CHEM_DEVIATIONS = {
@@ -121,7 +116,7 @@ _FALLBACK_UI_META = {
 # ----------------------------------------------------------------------------- internal helpers
 def _app():
     """Resolve the active streamlit_app module lazily without circular imports."""
-    import app_ref  # noqa: PLC0415
+    from core import app_ref  # noqa: PLC0415
 
     return app_ref.get_app_module()
 

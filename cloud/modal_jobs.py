@@ -156,7 +156,7 @@ def build_atlas(mill, raw, axes, grid_sizes, engine="Champion GBDT (Recommended)
     """
     _enter_repo()
     _warm_models()
-    import remote_jobs  # noqa: PLC0415 - imported after sys.path is set up
+    from core import remote_jobs  # noqa: PLC0415 - imported after sys.path is set up
 
     payload = remote_jobs.atlas_bytes_at(mill, raw, axes, grid_sizes, engine=engine)
     os.makedirs(ATLAS_DIR, exist_ok=True)
@@ -189,7 +189,7 @@ def update_shadow(mill, csv_bytes, engine="Champion GBDT (Recommended)"):
     """
     _enter_repo()
     _warm_models()
-    import remote_jobs  # noqa: PLC0415 - imported after sys.path is set up
+    from core import remote_jobs  # noqa: PLC0415 - imported after sys.path is set up
 
     result = remote_jobs.shadow_calibration(mill, csv_bytes, engine=engine)
     os.makedirs(SHADOW_DIR, exist_ok=True)

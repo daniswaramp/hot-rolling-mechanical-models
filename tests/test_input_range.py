@@ -23,9 +23,9 @@ for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import model_loader as ml  # noqa: E402
+from core import model_loader as ml  # noqa: E402
 import streamlit_app as app  # noqa: E402
-import explainer  # noqa: E402
+from core import explainer  # noqa: E402
 from ml.features import engineer_hrc_features  # noqa: E402  (HRC/script/ml on the path)
 from Plate.script.ml.features import compute_metallurgical_features  # noqa: E402
 

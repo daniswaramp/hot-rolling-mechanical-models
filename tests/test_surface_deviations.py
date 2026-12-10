@@ -20,9 +20,9 @@ for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
-import physics  # noqa: E402
+from core import physics  # noqa: E402
 import streamlit_app as app  # noqa: E402
-import surface_deviations as sd  # noqa: E402
+from core import surface_deviations as sd  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
 HAS_BOOSTED = os.path.isdir(os.path.join(REPO_ROOT, "models", "boosted_out"))
@@ -48,7 +48,7 @@ def _sample_raw(mill, with_tb_ratio=True):
 
 # --------------------------------------------------------------------------- 1. import hygiene & defaults
 def test_surface_deviations_never_imports_modal_or_streamlit_app_at_module_level():
-    path = os.path.join(APP_DIR, "surface_deviations.py")
+    path = os.path.join(APP_DIR, "core", "surface_deviations.py")
     with open(path, "r", encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
     forbidden = {"modal", "streamlit_app"}
@@ -328,7 +328,7 @@ import sys
 sys.path.insert(0, {APP_DIR!r})
 import streamlit as st
 import streamlit_app as app
-import surface_deviations as sd
+from core import surface_deviations as sd
 
 out = sd.render_deviation_controls("Plate", app.SPECS["Plate"])
 st.session_state["sdev_test_result"] = out
