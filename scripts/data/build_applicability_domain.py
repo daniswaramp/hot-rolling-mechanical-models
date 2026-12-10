@@ -8,7 +8,7 @@ every ordinary Plate schedule and no low-side monitoring on Steckel coiling temp
 
 Run this where the campaign sheets live:
 
-    python app/build_applicability_domain.py
+    python scripts/data/build_applicability_domain.py
 
 It applies each mill's PHYSICAL_BOUNDS first, then takes P01/P05/P50/P95/P99 plus min/max of the
 cleaned columns the app actually accepts as inputs. Columns that are still unusable (a percentile
@@ -37,7 +37,7 @@ TABLES = {
     "HRC": os.path.join(ROOT, "HRC", "csv", "steckel_mill_cleaned.csv"),
 }
 
-# the raw input columns the app exposes, per mill (mirrors streamlit_app.SPECS minus Rolling_Type)
+# the raw input columns the app exposes, per mill (mirrors core.mill_config.SPECS minus Rolling_Type)
 COLUMNS = {
     "Plate": ["Plate_T_mm", "Plate_W_mm", "Slab_T_mm", "TB_Thickness_mm",
               "FM_Temp_Before_Rolling", "FM_Finish_Temp", "FM_Last_Pass_Drafting",
@@ -110,7 +110,7 @@ def main():
         **domain,
         "_caveats": {
             "note": "Rebuilt from the cleaned training tables with PHYSICAL_BOUNDS applied, "
-                    "by app/build_applicability_domain.py.",
+                    "by scripts/data/build_applicability_domain.py.",
             "dropped": {k: v for k, v in caveats.items()},
         },
     }

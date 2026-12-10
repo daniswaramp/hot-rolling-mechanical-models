@@ -218,7 +218,7 @@ def _evaluate_predictions(y_true, y_pred):
 
 
 def _serialize_model(model, family: str, tmp_dir: str, stem: str) -> tuple[str, bytes]:
-    """Serialize a trained GBDT model to native bytes matching app/streamlit_app.py."""
+    """Serialize a trained GBDT model to native bytes matching app/core/engines.py."""
     ext = FAMILY_EXT[family]
     fname = f"{stem}.{ext}"
     fpath = os.path.join(tmp_dir, fname)
@@ -236,7 +236,7 @@ def _serialize_model(model, family: str, tmp_dir: str, stem: str) -> tuple[str, 
 
 
 def _pick_champion_family(family_metrics: dict) -> str:
-    """Select champion family matching streamlit_app.champion_plan (highest rounded R2)."""
+    """Select champion family matching core/engines.py::champion_plan (highest rounded R2)."""
     return max(
         FAMILIES,
         key=lambda f: (round(family_metrics[f]["r2_raw"], 4), -FAMILIES.index(f)),

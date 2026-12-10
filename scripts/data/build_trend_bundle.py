@@ -13,7 +13,7 @@ numeric driver, the swept driver's fitted contribution is added back, and the re
 shifted to the target's overall level. That isolates the driver's own shape. The UI labels
 it as adjusted.
 
-    python app/build_trend_bundle.py
+    python scripts/data/build_trend_bundle.py
 """
 
 import json

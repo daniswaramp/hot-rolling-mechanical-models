@@ -6,8 +6,8 @@ process (and, on Streamlit Community Cloud, off the 1 GB RAM budget):
   * the inverse-optimizer recipe search     (``optimizer.run_recipe_search``)
   * the non-dominated recipe frontier       (``optimizer.pareto_frontier``)
   * the robust (Monte-Carlo CVaR) recipe    (``optimizer.robust_recipe``)
-  * batch scoring of an uploaded sheet      (``streamlit_app.score_frame``)
-  * the Monte-Carlo capability study        (``streamlit_app.capability_resample``)
+  * batch scoring of an uploaded sheet      (``core.scoring.score_frame``)
+  * the Monte-Carlo capability study        (``core.capability.capability_resample``)
 
 Each one is reached only from an explicit button press ("Calculate", "Calculate scores",
 "Calculate capability"), never from a widget change and never while the script boots, so a
@@ -30,8 +30,8 @@ Design rules, all deliberate:
   mirrored into the environment with ``setdefault`` because the Modal client reads them
   from there; nothing is ever written to disk.
 
-Deployment of the remote side: see ``modal_app.py`` at the repository root
-(``modal deploy modal_app.py``). App name ``hrcm-compute``; functions ``recipe_search``,
+Deployment of the remote side: see ``cloud/modal_app.py``
+(``modal deploy cloud/modal_app.py``). App name ``hrcm-compute``; functions ``recipe_search``,
 ``pareto_frontier``, ``robust_recipe``, ``score_batch`` and ``capability``.
 """
 
@@ -238,7 +238,7 @@ def score_batch(mill, frame, engine="Champion GBDT (Recommended)"):
     """Score an uploaded sheet, remote when configured. Returns ``(frame, source)``.
 
     The frame travels as parquet bytes both ways, so column dtypes and NaN patterns
-    survive the hop; the remote side runs the same ``streamlit_app.score_frame``.
+    survive the hop; the remote side runs the same ``core.scoring.score_frame``.
     """
     if remote_ready():
         try:
@@ -247,8 +247,8 @@ def score_batch(mill, frame, engine="Champion GBDT (Recommended)"):
             return pd.read_parquet(io.BytesIO(scored)), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    from core import app_ref
-    return app_ref.get_app_module().score_frame(mill, frame, engine=engine), "local"
+    from core import scoring  # noqa: PLC0415
+    return scoring.score_frame(mill, frame, engine=engine), "local"
 
 
 def capability(mill, raw, target, lsl, usl, samples, bands,
@@ -259,7 +259,7 @@ def capability(mill, raw, target, lsl, usl, samples, bands,
     pick a scoring engine, and resampling through a different engine than the reference
     schedule would report a capability the app never promised.
 
-    The dict is what ``streamlit_app.capability_resample`` returns: per-point sampled
+    The dict is what ``core.capability.capability_resample`` returns: per-point sampled
     inputs plus the scored values, and the Cp/Cpk/out-of-spec summary.
     """
     payload = {
@@ -277,5 +277,5 @@ def capability(mill, raw, target, lsl, usl, samples, bands,
             return _remote(CAPABILITY_FN, payload), "modal"
         except Exception as exc:  # noqa: BLE001
             _fallback(exc)
-    from core import app_ref
-    return app_ref.get_app_module().capability_resample(**payload), "local"
+    from core import capability  # noqa: PLC0415
+    return capability.capability_resample(**payload), "local"

@@ -219,7 +219,7 @@ def compute_tree_shap_attribution(mill: str, target_key: str, X_row: pd.DataFram
     Computes exact TreeSHAP additive feature attributions:
     Prediction = Base_Value + Sum(SHAP_values)
 
-    Pass the family the active engine actually scored with (streamlit_app.champion_plan); when it
+    Pass the family the active engine actually scored with (engines.champion_plan); when it
     is omitted the lowest-RMSE family is used, which is a different definition of "champion" than
     the app's highest-R2 pick and can describe a different model than the number on screen.
     """

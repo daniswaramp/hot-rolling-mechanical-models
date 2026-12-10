@@ -2,7 +2,7 @@
 Atlas & Shadow contract tests: interpolation exactness, calibration math, the credential-less
 fallback path, bare-mode rendering and the tab registration in streamlit_app.main().
 
-Conventions follow tests/test_contracts.py: repo root and app/ go on sys.path, the real
+Conventions follow tests/test_contracts.py: pytest.ini puts the repo root and app/ on sys.path, the real
 artifacts in models/ are used where they exist, and anything that needs a champion model is
 skipped when models/boosted_out is missing.
 """
@@ -11,7 +11,6 @@ import ast
 import inspect
 import io
 import os
-import sys
 import textwrap
 
 import numpy as np
@@ -24,60 +23,63 @@ APP_DIR = os.path.join(REPO_ROOT, "app")
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 HRC_DIR = os.path.join(REPO_ROOT, "HRC")
 
-for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+
+# --------------------------------------------------------------------------- layering
+def _py_files(*parts):
+    root = os.path.join(APP_DIR, *parts)
+    for name in sorted(os.listdir(root)):
+        if name.endswith(".py"):
+            yield name, os.path.join(root, name)
 
 
-# --------------------------------------------------------------------------- app_ref
-def test_app_ref_resolves_running_main_module(monkeypatch):
-    """Regression: `streamlit run` executes the entry as __main__, so a tab module must
-    reuse that module instead of re-importing streamlit_app (which re-runs
-    st.set_page_config and raises StreamlitSetPageConfigMustBeFirstCommandError)."""
-    import types
-
-    from core import app_ref
-
-    fake_main = types.ModuleType("__main__")
-    fake_main.SPECS = {"Plate": []}
-    monkeypatch.delitem(sys.modules, "streamlit_app", raising=False)
-    monkeypatch.setitem(sys.modules, "__main__", fake_main)
-    assert app_ref.get_app_module() is fake_main
-
-
-def test_app_ref_prefers_imported_module_over_bare_main(monkeypatch):
-    import types
-
-    import streamlit_app  # noqa: F401
-
-    from core import app_ref
-
-    monkeypatch.setitem(sys.modules, "__main__", types.ModuleType("__main__"))
-    assert app_ref.get_app_module() is streamlit_app
+def _imported_names(path):
+    """Every module path and every ``from x import name`` target a file imports."""
+    with open(path, "r", encoding="utf-8") as handle:
+        tree = ast.parse(handle.read())
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            found.add(base)
+            found.update(f"{base}.{alias.name}" for alias in node.names)
+    return found
 
 
-def test_app_ref_never_imports_streamlit_app_when_present(monkeypatch):
-    from core import app_ref
+def test_core_never_imports_views_or_the_entry_script():
+    """``core`` is the calculation layer: nothing in it may reach up into the page."""
+    for name, path in _py_files("core"):
+        bad = {n for n in _imported_names(path)
+               if n.split(".")[0] in ("views", "streamlit_app", "app_ref")}
+        assert not bad, f"core/{name} imports {sorted(bad)}"
 
-    calls = []
 
-    real_import = __builtins__.__import__ if hasattr(__builtins__, "__import__") else __import__
+def test_views_never_import_the_entry_script():
+    for name, path in _py_files("views"):
+        bad = {n for n in _imported_names(path) if n.split(".")[0] in ("streamlit_app", "app_ref")}
+        assert not bad, f"views/{name} imports {sorted(bad)}"
 
-    def spy(name, *args, **kwargs):
-        if name == "streamlit_app":
-            calls.append(name)
-        return real_import(name, *args, **kwargs)
 
-    import streamlit_app  # noqa: F401  (ensure present so no import is needed)
+def test_no_module_reaches_back_into_the_running_script():
+    """The old ``app_ref`` / ``sys.modules['streamlit_app']`` lookups must not come back."""
+    for sub in ("core", "views"):
+        for name, path in _py_files(sub):
+            with open(path, "r", encoding="utf-8") as handle:
+                text = handle.read()
+            assert "app_ref" not in text, f"{sub}/{name} mentions app_ref"
+            assert 'sys.modules.get("streamlit_app")' not in text, f"{sub}/{name} reads the entry module"
 
-    monkeypatch.setattr("builtins.__import__", spy)
-    app_ref.get_app_module()
-    assert calls == [], "get_app_module re-imported streamlit_app"
 
 from core import atlas
 from core import remote_jobs
 from core import shadow
-import streamlit_app as app
+from core import engines  # noqa: E402
+from core import mill_config  # noqa: E402
+from core import scoring  # noqa: E402
+from views import atlas as atlas_view  # noqa: E402
+from views import shadow as shadow_view  # noqa: E402
+import streamlit_app as app  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
 HAS_BOOSTED = os.path.isdir(os.path.join(REPO_ROOT, "models", "boosted_out"))
@@ -101,7 +103,7 @@ def no_credentials(monkeypatch):
 
 
 def defaults(mill):
-    return app.defaults(mill)
+    return mill_config.defaults(mill)
 
 
 # ------------------------------------------------------------------ 1. atlas interpolation
@@ -311,13 +313,13 @@ def test_shadow_table_displays_ewma_drift_and_grade_preview_scope(monkeypatch):
     assert grade_cal is by_grade["B"] and grade_lbl == "grade B"
 
     scored = pd.DataFrame([{"TS_BN": 500.0, "YS_BN": 350.0, "EL_BN": 22.0}])
-    rows = shadow._build_preview_rows(app.TARGET_LABEL["HRC"], scored, grade_cal)
-    ts_row = next(r for r in rows if r["Property"] == app.TARGET_LABEL["HRC"]["TS_BN"][0])
+    rows = shadow._build_preview_rows(mill_config.TARGET_LABEL["HRC"], scored, grade_cal)
+    ts_row = next(r for r in rows if r["Property"] == mill_config.TARGET_LABEL["HRC"]["TS_BN"][0])
     assert ts_row["Bias"] == pytest.approx(12.0)
     assert ts_row["Corrected (display only)"] == pytest.approx(512.0)
 
     # Render view_shadow with preview enabled and a specific grade chosen.
-    monkeypatch.setattr(app, "score_frame", lambda mill, frame, engine=None: scored)
+    monkeypatch.setattr(scoring, "score_frame", lambda mill, frame, engine=None: scored)
     monkeypatch.setattr(st, "checkbox", lambda *a, **kw: True)
     monkeypatch.setattr(st, "selectbox", lambda label, opts, **kw: "B")
     _clear_state()
@@ -334,7 +336,7 @@ def test_shadow_table_displays_ewma_drift_and_grade_preview_scope(monkeypatch):
         "engine": remote_jobs.DEFAULT_ENGINE,
     }
     try:
-        shadow.view_shadow("HRC", defaults("HRC"))
+        shadow_view.view_shadow("HRC", defaults("HRC"))
     finally:
         _clear_state()
 
@@ -372,7 +374,7 @@ def test_modal_warm_models_is_idempotent_and_called_after_enter_repo(monkeypatch
         assert checked_fns >= 4
 
         calls = []
-        monkeypatch.setattr(app, "boosted_index", lambda mill: calls.append(mill) or {})
+        monkeypatch.setattr(engines, "boosted_index", lambda mill: calls.append(mill) or {})
         monkeypatch.setattr(mod, "_WARMED", False)
 
         mod._enter_repo()
@@ -460,8 +462,8 @@ def test_views_render_in_bare_mode_with_empty_state():
     for mill in MILLS:
         raw = defaults(mill)
         _clear_state()
-        atlas.view_atlas(mill, raw)
-        shadow.view_shadow(mill, raw)
+        atlas_view.view_atlas(mill, raw)
+        shadow_view.view_shadow(mill, raw)
 
 
 @NEEDS_MODELS
@@ -479,7 +481,7 @@ def test_atlas_renders_a_stored_payload(no_credentials):
         "grid_sizes": [2, 2, 2, 2], "engine": remote_jobs.DEFAULT_ENGINE, "mill": mill,
     }
     try:
-        atlas.view_atlas(mill, defaults(mill))
+        atlas_view.view_atlas(mill, defaults(mill))
     finally:
         _clear_state()
 
@@ -501,7 +503,7 @@ def test_shadow_renders_a_stored_calibration(no_credentials):
     st.session_state[f"shadow_{mill}"] = {"result": result, "source": "local",
                                           "engine": remote_jobs.DEFAULT_ENGINE}
     try:
-        shadow.view_shadow(mill, raw)
+        shadow_view.view_shadow(mill, raw)
     finally:
         _clear_state()
 
@@ -510,9 +512,9 @@ def test_templates_carry_the_schedule_and_the_measured_columns():
     for mill in MILLS:
         frame = shadow.template_frame(mill)
         assert "Heat_ID" in frame.columns
-        for row in app.SPECS[mill]:
+        for row in mill_config.SPECS[mill]:
             assert row[1] in frame.columns, f"{mill}: template is missing {row[1]}"
-        for target in app.TARGET_LABEL[mill]:
+        for target in mill_config.TARGET_LABEL[mill]:
             assert f"Measured_{target}" in frame.columns
         # the measured cells are blank: a pre-filled number would calibrate the model on itself
         assert frame.filter(like="Measured_").isna().all().all()

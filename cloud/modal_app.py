@@ -1,4 +1,4 @@
-"""Modal deployment for the app's heavy calculations (called by ``app/remote_compute.py``).
+"""Modal deployment for the app's heavy calculations (called by ``app/core/remote_compute.py``).
 
 Deploy once from anywhere, with Modal credentials in the environment::
 
@@ -24,7 +24,7 @@ the Streamlit UI ("Calculate", "Calculate scores", "Calculate capability"):
         -> scored frame as parquet bytes (payload is the uploaded frame as parquet bytes)
 
     capability(payload)
-        -> the dict ``streamlit_app.capability_resample`` returns (payload is the small
+        -> the dict ``core.capability.capability_resample`` returns (payload is the small
            argument dict: mill, raw, target, lsl, usl, samples, bands, engine)
 
 The image is the repository's own requirements.txt plus the repository itself, mounted at
@@ -79,7 +79,7 @@ _WARMED = False
 def _enter_repo():
     """Make the shipped app importable and the repository the working directory.
 
-    The app's modules import each other flat (``import model_loader``), so app/ must be on
+    The app's packages (``core``, ``views``) live under app/, so app/ must be on
     sys.path; the model artifacts and the specification workbook are located relative to
     the repository root, so the working directory has to be /root/repo. The chdir is
     guarded so a local in-process run (``Function.local``) also works off a checkout.
@@ -100,10 +100,10 @@ def _warm_models():
     global _WARMED
     if _WARMED:
         return
-    import streamlit_app  # noqa: PLC0415 - resolved after _enter_repo puts app/ on sys.path
+    from core import engines  # noqa: PLC0415 - resolved after _enter_repo puts app/ on sys.path
 
-    streamlit_app.boosted_index("Plate")
-    streamlit_app.boosted_index("HRC")
+    engines.boosted_index("Plate")
+    engines.boosted_index("HRC")
     _WARMED = True
 
 
@@ -158,9 +158,9 @@ def robust_recipe(mill, raw, thickness, requirements, chemistries, entry_range,
 def score_batch(mill, payload, engine="Champion GBDT (Recommended)"):
     """Score an uploaded sheet: parquet bytes in, parquet bytes out.
 
-    streamlit_app is imported inside the function because it is the heavy module in the
-    app package (page config, styling, every view). Importing it here rather than at
-    container import time keeps the cold start of the cheap functions short.
+    The scoring layer is imported inside the function (it pulls in the models and pandas)
+    rather than at container import time, which keeps the cold start of the cheap functions
+    short.
     """
     import io
 
@@ -168,7 +168,7 @@ def score_batch(mill, payload, engine="Champion GBDT (Recommended)"):
 
     _enter_repo()
     _warm_models()
-    from streamlit_app import score_frame  # noqa: PLC0415
+    from core.scoring import score_frame  # noqa: PLC0415
 
     frame = pd.read_parquet(io.BytesIO(payload))
     return score_frame(mill, frame, engine=engine).to_parquet(index=False)
@@ -179,7 +179,7 @@ def capability(payload):
     """The Monte-Carlo capability study, through the same pure helper the local path uses."""
     _enter_repo()
     _warm_models()
-    from streamlit_app import capability_resample  # noqa: PLC0415
+    from core.capability import capability_resample  # noqa: PLC0415
 
     return capability_resample(
         payload["mill"], payload["raw"], payload["target"], payload["lsl"],

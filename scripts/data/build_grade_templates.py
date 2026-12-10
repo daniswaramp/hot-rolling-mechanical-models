@@ -5,7 +5,7 @@ models/grade_templates.json. The median of each element is the midpoint of its
 permitted band, with an unspecified lower limit read as zero. The workbook stays
 outside the repository; only the compact JSON is committed.
 
-    python app/build_grade_templates.py [path/to/Internal_Grade_Database.xlsx]
+    python scripts/data/build_grade_templates.py [path/to/Internal_Grade_Database.xlsx]
 """
 
 import json

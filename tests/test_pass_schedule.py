@@ -1,6 +1,6 @@
 """
-Pass schedule tab tests (app/pass_schedule.py), following tests/test_contracts.py and
-tests/test_atlas_shadow.py conventions: repo root and app/ on sys.path, pure-model
+Pass schedule tab tests (app/core/pass_schedule.py, app/views/pass_schedule.py), following tests/test_contracts.py and
+tests/test_atlas_shadow.py conventions: repo root and app/ on sys.path (pytest.ini), pure-model
 assertions on the calibrated Sellars chain, bare-mode renders of view_pass_schedule for
 both mills, and the tab registration inside streamlit_app.main().
 """
@@ -8,7 +8,6 @@ both mills, and the tab registration inside streamlit_app.main().
 import ast
 import inspect
 import os
-import sys
 import textwrap
 
 import numpy as np
@@ -19,12 +18,10 @@ TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
 
-for p in [REPO_ROOT, APP_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
 from core import pass_schedule as ps  # noqa: E402
+from views import pass_schedule as ps_view  # noqa: E402
 from core import spec_checker as sc  # noqa: E402
+from core import mill_config  # noqa: E402
 import streamlit_app as app  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
@@ -163,14 +160,14 @@ def test_view_renders_bare_mode_empty_state():
     """Both routes, no stored result: the tab must explain what to press and return."""
     for mill in MILLS:
         _clear_state()
-        ps.view_pass_schedule(mill, app.defaults(mill))
+        ps_view.view_pass_schedule(mill, mill_config.defaults(mill))
 
 
 def test_view_renders_bare_mode_with_stored_result():
     """A stored analysis replays without recomputing, on both routes."""
     import streamlit as st
     for mill in MILLS:
-        raw = app.defaults(mill)
+        raw = mill_config.defaults(mill)
         chem = ps.chem_from_raw(raw)
         tb = float(raw.get("TB_Thickness_mm", raw.get("TB_Thick_mm", 41.0)))
         drafts, err = ps.draft_sequence(tb, 5, "Equal drafting (mm)", 3.0, [], 16.0)
@@ -179,7 +176,7 @@ def test_view_renders_bare_mode_with_stored_result():
         st.session_state[f"ps_result_{mill}"] = ps.compute_schedule(
             tb, drafts, 1000.0, 20.0, 15.0, 0.5, 460.0, 100.0, chem)
         try:
-            ps.view_pass_schedule(mill, raw)
+            ps_view.view_pass_schedule(mill, raw)
         finally:
             _clear_state()
 
@@ -193,7 +190,7 @@ def test_view_submit_branch_runs_and_stores(monkeypatch):
                         lambda *a, **k: bool(real(*a, **k)) or True)
     _clear_state()
     try:
-        ps.view_pass_schedule(mill, app.defaults(mill))
+        ps_view.view_pass_schedule(mill, mill_config.defaults(mill))
         stored = st.session_state.get(f"ps_result_{mill}")
         assert stored and stored["passes"], "submit branch did not store a result"
         assert stored["summary"]["n_passes"] == 7
@@ -221,19 +218,19 @@ def test_tab_registers_after_shadow_and_about_stays_last():
 
 def test_pass_schedule_never_imports_modal():
     """The tab is pure local numpy: no modal, no remote dispatch anywhere in the module."""
-    path = os.path.join(APP_DIR, "core", "pass_schedule.py")
-    with open(path, "r", encoding="utf-8") as handle:
-        src = handle.read()
-    tree = ast.parse(src)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            assert not any(alias.name.split(".")[0] in ("modal", "remote_compute",
-                                                        "remote_jobs")
-                           for alias in node.names)
-        if isinstance(node, ast.ImportFrom):
-            assert (node.module or "").split(".")[0] not in ("modal", "remote_compute",
-                                                             "remote_jobs")
-    assert "import modal" not in src and "remote_compute" not in src
+    forbidden = ("modal", "remote_compute", "remote_jobs")
+    for rel in ("core/pass_schedule.py", "views/pass_schedule.py"):
+        with open(os.path.join(APP_DIR, rel), "r", encoding="utf-8") as handle:
+            src = handle.read()
+        tree = ast.parse(src)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                assert not any(alias.name.split(".")[0] in forbidden for alias in node.names), rel
+            if isinstance(node, ast.ImportFrom):
+                assert (node.module or "").split(".")[0] not in forbidden, rel
+                # `from core import remote_jobs` names the module in the alias, not in node.module
+                assert not any(alias.name in forbidden for alias in node.names), rel
+        assert "import modal" not in src and "remote_compute" not in src, rel
 
 
 # ------------------------------------------------------------------ 8. DBTT Charpy curve
@@ -405,7 +402,7 @@ def test_compute_schedule_populates_ferrite_microstructure_and_view_renders(monk
     monkeypatch.setattr(st, "form_submit_button", lambda *a, **k: bool(real(*a, **k)) or True)
     _clear_state()
     try:
-        ps.view_pass_schedule(mill, app.defaults(mill))
+        ps_view.view_pass_schedule(mill, mill_config.defaults(mill))
         stored = st.session_state.get(f"ps_result_{mill}")
         assert stored and "d_alpha_um" in stored["summary"] and "ys_micro_mpa" in stored["summary"]
     finally:

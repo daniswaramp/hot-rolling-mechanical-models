@@ -9,7 +9,7 @@ Two sections, kept apart on purpose:
 * "current" — what the cleaned tables contain right now: usable rows, unique
   melts, and the sanitising pass counts read from reports/sanitise_log.csv.
 
-    python app/build_data_audit.py
+    python scripts/data/build_data_audit.py
 """
 
 import json

@@ -10,8 +10,8 @@ Workflow executed remotely inside Modal:
    760-900 C, entry temperatures 920-1060 C, ACC headers 0/4/8, and ``Rolling_Type="N"``.
 2. Score every benchmark schedule through the shipped Plate Champion GBDT models
    (``models/boosted_out/`` + ``Plate/script/ml/features.py`` +
-   ``plate_softening_deltas_frame`` coupling, matching ``streamlit_app.score_frame``).
-3. Extract physical constitutive predictors per schedule using ``app/normalizing_physics.py``
+   ``plate_softening_deltas_frame`` coupling, matching ``core.scoring.score_frame``).
+3. Extract physical constitutive predictors per schedule using ``app/core/normalizing_physics.py``
    at nominal plant normalizing (``t_soak_ref_c = 910.0``,
    ``t_res_ref = t_heat + 0.6 * plate_t_mm``).
 4. Perform a zero-leakage grade-grouped split (``GroupShuffleSplit`` on ``grade``,
@@ -62,7 +62,7 @@ data_volume = modal.Volume.from_name("grp-plate-data", create_if_missing=True)
 
 PARAM_ORDER = ("sigma_0", "k_ss", "k_hp", "k_ce", "k_c", "k_v", "k_nb", "k_cr")
 
-# Physical sign & magnitude bounds matching app/normalizing_physics.py constitutive terms:
+# Physical sign & magnitude bounds matching app/core/normalizing_physics.py constitutive terms:
 #   y = sigma_0 + k_ss*sigma_ss + k_hp*inv_sqrt_d_mm + k_ce*ce_iiw + k_c*c_wt
 #       + k_v*v_reprecip_wt + k_nb*nb_dissolved_wt + k_cr*cr_air_k_s + regime_adj
 PARAM_BOUNDS = {
@@ -513,7 +513,7 @@ def tune_against_an_models():
 
     root = _enter_repo()
     from core import normalizing_physics as np_phys
-    import streamlit_app
+    from core import scoring
 
     t_soak_ref_c = 910.0
     soak_min_per_mm_ref = 0.6
@@ -522,7 +522,7 @@ def tune_against_an_models():
         templates = json.load(fh)
 
     bench_df = _build_benchmark_frame(templates, n_schedules=1800, seed=42)
-    scored_df = streamlit_app.score_frame("Plate", bench_df, engine="Champion GBDT (Recommended)")
+    scored_df = scoring.score_frame("Plate", bench_df, engine="Champion GBDT (Recommended)")
 
     for col in ("YS_AN", "TS_AN", "EL_AN", "YS_BN", "TS_BN", "EL_BN"):
         bench_df[f"{col}_ml"] = np.asarray(scored_df[col], dtype=float)

@@ -4,7 +4,6 @@ Verifies that Heat_ID group splitting eliminates all sister-plate and sister-coi
 """
 
 import os
-import sys
 import pytest
 import pandas as pd
 
@@ -12,10 +11,6 @@ TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TEST_DIR)
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 HRC_DIR = os.path.join(REPO_ROOT, "HRC")
-
-for p in [PLATE_DIR, os.path.join(HRC_DIR, "script")]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
 
 
 def test_plate_zero_heat_leakage():

@@ -3,7 +3,6 @@ Contract Tests: Verifies model artifacts, schema consistency, and registry compl
 """
 
 import os
-import sys
 import json
 import pytest
 import pandas as pd
@@ -13,10 +12,6 @@ REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 HRC_DIR = os.path.join(REPO_ROOT, "HRC")
-
-for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
 
 from core import model_loader as ml
 

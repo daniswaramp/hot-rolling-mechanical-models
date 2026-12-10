@@ -1,4 +1,4 @@
-"""Modal deployment for the what-if atlas and the digital shadow (called by ``app/remote_jobs.py``).
+"""Modal deployment for the what-if atlas and the digital shadow (called by ``app/core/remote_jobs.py``).
 
 Deploy once from anywhere, with Modal credentials in the environment::
 
@@ -27,7 +27,7 @@ The image is the repository's own requirements.txt plus the repository itself, m
 /root/repo, so the remote code is byte-identical to the checkout that was deployed: the same
 feature modules, the same model artifacts, the same grid geometry and the same calibration
 math. The grid build and the residual summary are not reimplemented here — they are called
-from ``app/remote_jobs.py`` inside the container, so the remote and the local fallback path
+from ``app/core/remote_jobs.py`` inside the container, so the remote and the local fallback path
 cannot drift apart.
 
 Storage is two Modal volumes, both mounted under /data:
@@ -110,7 +110,7 @@ _WARMED = False
 def _enter_repo():
     """Make the shipped app importable and the repository the working directory.
 
-    The app's modules import each other flat (``import model_loader``), so app/ must be on
+    The app's packages (``core``, ``views``) live under app/, so app/ must be on
     sys.path; the model artifacts and the specification workbook are located relative to the
     repository root, so the working directory has to be /root/repo. The chdir is guarded so a
     local in-process run (``Function.local``) also works off a checkout.
@@ -131,10 +131,10 @@ def _warm_models():
     global _WARMED
     if _WARMED:
         return
-    import streamlit_app  # noqa: PLC0415 - resolved after _enter_repo puts app/ on sys.path
+    from core import engines  # noqa: PLC0415 - resolved after _enter_repo puts app/ on sys.path
 
-    streamlit_app.boosted_index("Plate")
-    streamlit_app.boosted_index("HRC")
+    engines.boosted_index("Plate")
+    engines.boosted_index("HRC")
     _WARMED = True
 
 

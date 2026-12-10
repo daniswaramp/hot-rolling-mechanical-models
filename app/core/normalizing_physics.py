@@ -2,7 +2,7 @@
 
 Implements closed-form 1D through-thickness heating/cooling thermal profiles, coupled
 sequential nitride-then-carbide precipitate dissolution/re-precipitation kinetics (reusing
-``app/precipitation.py``), Zener-pinned austenite grain growth with Ostwald coarsening,
+``app/core/precipitation.py``), Zener-pinned austenite grain growth with Ostwald coarsening,
 Sellars-Beynon air-cooled ferrite transformation, calibrated standalone constitutive property
 predictions, and nominal-soak ML-anchored hybrid predictions.
 
@@ -106,7 +106,7 @@ _REGIME_META = {
 
 
 def _ppt():
-    """Lazy loader for ``app/precipitation.py`` (defers plotly/streamlit import until needed)."""
+    """Lazy loader for ``app/core/precipitation.py`` (defers plotly/streamlit import until needed)."""
     global _PPT_MOD
     if _PPT_MOD is not None:
         return _PPT_MOD
@@ -158,7 +158,7 @@ def _extract_thickness_mm(raw):
 
 
 def _ce_iiw_from_chem(chem):
-    """IIW carbon equivalent via ``app/physics.py``."""
+    """IIW carbon equivalent via ``app/core/physics.py``."""
     return float(_physics.ce_iiw(
         max(_chem(chem, "C"), 0.0),
         max(_chem(chem, "Mn"), 0.0),

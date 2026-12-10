@@ -9,7 +9,6 @@ Plate route.
 import inspect
 import os
 import re
-import sys
 
 import numpy as np
 import pandas as pd
@@ -21,11 +20,8 @@ APP_DIR = os.path.join(REPO_ROOT, "app")
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 HRC_DIR = os.path.join(REPO_ROOT, "HRC")
 
-for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
 from core import optimizer as opt  # noqa: E402
+from views import optimizer as opt_view  # noqa: E402
 
 
 # --------------------------------------------------------------------------- builders
@@ -171,8 +167,8 @@ def test_hrc_selection_ranks_ct_before_chemistry():
 
 
 def test_view_optimizer_call_site_signature_unchanged():
-    """streamlit_app calls view_optimizer(mill, raw, engine, spec_rows=SPECS[mill])."""
-    params = list(inspect.signature(opt.view_optimizer).parameters)
+    """The entry script calls view_optimizer(mill, raw, engine, spec_rows=SPECS[mill])."""
+    params = list(inspect.signature(opt_view.view_optimizer).parameters)
     assert params[:3] == ["mill", "raw", "engine"]
     assert "spec_rows" in params
 
@@ -247,7 +243,7 @@ def test_view_optimizer_has_no_zip_over_band():
     import inspect
 
     from core.optimizer import _slab_band_text  # noqa: F401  (exists)
-    src = inspect.getsource(opt)
+    src = inspect.getsource(opt) + inspect.getsource(opt_view)
     assert "zip(*gt.band(" not in src
 
 
@@ -596,13 +592,13 @@ def test_view_optimizer_renders_template_count_caption_when_enabled(monkeypatch)
     seen = []
     # checkbox off (default): the live count must not appear
     monkeypatch.setattr(st, "caption", lambda text, *a, **k: seen.append(str(text)))
-    opt.view_optimizer("Plate", raw, "Champion GBDT (Recommended)", spec_rows=None)
+    opt_view.view_optimizer("Plate", raw, "Champion GBDT (Recommended)", spec_rows=None)
     assert not any("templates pass" in s for s in seen)
 
     # checkbox forced on: the caption appears and names the count
     monkeypatch.setattr(st, "checkbox", lambda *a, **k: True)
     seen.clear()
-    opt.view_optimizer("Plate", raw, "Champion GBDT (Recommended)", spec_rows=None)
+    opt_view.view_optimizer("Plate", raw, "Champion GBDT (Recommended)", spec_rows=None)
     assert any("templates pass" in s for s in seen), seen
     assert any(re.search(r"templates pass: \d+ of \d+$", s) for s in seen), seen
 
@@ -805,7 +801,7 @@ def test_view_optimizer_triage_expander_renders_without_checkbox(monkeypatch):
     triage_calls = []
     monkeypatch.setattr(st, "checkbox", track_checkbox)
     monkeypatch.setattr(opt, "triage_specs_for_heat", lambda *a, **k: triage_calls.append((a, k)) or [])
-    opt.view_optimizer("Plate", raw, "Champion GBDT (Recommended)", spec_rows=None)
+    opt_view.view_optimizer("Plate", raw, "Champion GBDT (Recommended)", spec_rows=None)
 
     assert len(checkbox_calls) <= 1  # only the auto-search chemistry gate inside the form
     assert not any("triage" in str(c).lower() for c in checkbox_calls)

@@ -4,7 +4,6 @@ import ast
 import inspect
 import json
 import os
-import sys
 import textwrap
 
 import numpy as np
@@ -14,12 +13,10 @@ TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
 
-for p in [REPO_ROOT, APP_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
 from views import normalizing as norm_ui  # noqa: E402
 from core import normalizing_physics as np_phys  # noqa: E402
+from core import mill_config  # noqa: E402
+from views import ui  # noqa: E402
 import streamlit_app as app  # noqa: E402
 
 SAMPLE_PLATE_CHEM = {
@@ -256,7 +253,7 @@ def test_modal_calibration_json_is_valid_and_loaded():
 # ------------------------------------------------------------------ 8. Bare-mode render
 @pytest.mark.parametrize("mill", ["Plate", "HRC"])
 def test_view_normalizing_renders_bare_mode(mill):
-    raw = app.defaults(mill)
+    raw = mill_config.defaults(mill)
     _clear_norm_state()
     try:
         # Call with default engine (2-arg form) and explicit engine (3-arg form)
@@ -281,7 +278,7 @@ def test_tab_registers_after_pass_schedule_and_before_about():
     assert labels.index("Furnace Normalizing") == labels.index("Pass schedule") + 1
     assert labels[-1] == "About"
     assert "normalizing.view_normalizing(" in source
-    assert isinstance(app.BUILD, str) and "2026-11-20" in app.BUILD
+    assert isinstance(ui.BUILD, str) and "2026-11-20" in ui.BUILD
 
 
 def test_normalizing_modules_respect_import_boundaries():
@@ -299,3 +296,5 @@ def test_normalizing_modules_respect_import_boundaries():
             elif isinstance(node, ast.ImportFrom):
                 mod = (node.module or "").split(".")[0]
                 assert mod not in forbidden, f"{filename} imports from {mod}"
+                for alias in node.names:  # `from core import remote_jobs` hides it in the alias
+                    assert alias.name not in forbidden, f"{filename} imports {node.module}.{alias.name}"

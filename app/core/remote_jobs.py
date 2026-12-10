@@ -39,12 +39,12 @@ Design rules, all deliberate:
   a fresh process honestly reports that nothing is stored yet.
 
 The grid build and the calibration math live here as plain functions (``atlas_frame``,
-``shadow_calibration``) because the Modal functions in ``modal_jobs.py`` run exactly the same
+``shadow_calibration``) because the Modal functions in ``cloud/modal_jobs.py`` run exactly the same
 bodies inside the container. One implementation means the remote and the local path cannot
 disagree about what an atlas node or a median residual is.
 
-Deployment of the remote side: see ``modal_jobs.py`` at the repository root
-(``modal deploy modal_jobs.py``). App name ``hrcm-jobs``; functions ``build_atlas``,
+Deployment of the remote side: see ``cloud/modal_jobs.py``
+(``modal deploy cloud/modal_jobs.py``). App name ``hrcm-jobs``; functions ``build_atlas``,
 ``load_atlas``, ``update_shadow`` and ``load_shadow``.
 """
 
@@ -173,14 +173,14 @@ def _fallback(exc):
 def grid_spec(mill, axes, grid_sizes):
     """``{axis: (lo, hi, n)}`` for the requested grid, read from the mill's SPECS rows.
 
-    The bounds are the mill envelope in ``streamlit_app.SPECS`` — the same table the sidebar
+    The bounds are the mill envelope in ``core.mill_config.SPECS`` — the same table the sidebar
     sliders come from — so an atlas node is always a schedule the operator could have typed.
     Read on both paths (here and inside ``modal_jobs.build_atlas``) so the remote grid and a
     local fallback cover identical geometry.
     """
-    from core import app_ref  # noqa: PLC0415 - the heavy module, resolved only when a build runs
+    from core.mill_config import SPECS  # noqa: PLC0415
 
-    rows = {row[1]: row for row in app_ref.get_app_module().SPECS[mill]}
+    rows = {row[1]: row for row in SPECS[mill]}
     axes = [str(key) for key in axes]
     sizes = [int(size) for size in grid_sizes]
     if len(sizes) != len(axes):
@@ -201,15 +201,15 @@ def atlas_frame(mill, raw, axes, grid_sizes, engine=DEFAULT_ENGINE):
     """The full product grid as a tidy frame: one column per axis plus one per scored target.
 
     Every row is a complete pass through the mill's own feature engineering
-    (``streamlit_app.score_frame``), never a proxy. The rest of the schedule is held at the
+    (``core.scoring.score_frame``), never a proxy. The rest of the schedule is held at the
     values in ``raw``; only the named axes move. Column order is axis order, so a reader can
     rebuild the N-dimensional cube from the frame without guessing.
     """
     import itertools  # noqa: PLC0415
 
-    from core import app_ref  # noqa: PLC0415
+    from core import scoring  # noqa: PLC0415
+    from core.mill_config import TARGET_LABEL  # noqa: PLC0415
 
-    app_module = app_ref.get_app_module()
     spec = grid_spec(mill, axes, grid_sizes)
     keys = list(spec)
     values = [np.linspace(lo, hi, n) for lo, hi, n in spec.values()]
@@ -217,9 +217,9 @@ def atlas_frame(mill, raw, axes, grid_sizes, engine=DEFAULT_ENGINE):
     frame = pd.DataFrame([dict(raw) for _ in combinations])
     for position, key in enumerate(keys):
         frame[key] = [combination[position] for combination in combinations]
-    scored = app_module.score_frame(mill, frame, engine=engine)
+    scored = scoring.score_frame(mill, frame, engine=engine)
     out = frame[keys].copy()
-    for target in app_module.TARGET_LABEL[mill]:
+    for target in TARGET_LABEL[mill]:
         if target in scored.columns:
             out[target] = np.asarray(pd.to_numeric(scored[target], errors="coerce"), dtype=float)
     return out
@@ -340,7 +340,7 @@ def shadow_calibration(mill, csv_bytes, engine=DEFAULT_ENGINE):
     the predictions. Models are read, never written: this is a measurement of bias, not a
     refit.
     """
-    from core import app_ref  # noqa: PLC0415
+    from core import scoring  # noqa: PLC0415
 
     frame = pd.read_csv(io.BytesIO(csv_bytes))
     if frame.empty:
@@ -349,7 +349,7 @@ def shadow_calibration(mill, csv_bytes, engine=DEFAULT_ENGINE):
     if not measured:
         raise ValueError("the uploaded sheet carries no Measured_* column")
 
-    scored = app_ref.get_app_module().score_frame(mill, frame, engine=engine)
+    scored = scoring.score_frame(mill, frame, engine=engine)
     residuals, used = {}, {}
     for target, column in measured.items():
         if target not in scored.columns:

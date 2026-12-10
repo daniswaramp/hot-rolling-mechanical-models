@@ -1,6 +1,6 @@
 """Observed property means along a swept driver, for the 1D slice overlay.
 
-Reads models/trend_stats.json, built by app/build_trend_bundle.py from the cleaned
+Reads models/trend_stats.json, built by scripts/data/build_trend_bundle.py from the cleaned
 training tables. Returns an empty list when the bundle is absent so the deployment
 degrades to the model line only.
 """

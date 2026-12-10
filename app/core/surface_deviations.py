@@ -6,8 +6,7 @@ through the real Plate or HRC scoring pipeline in a single vectorized batch,
 producing P05 / P50 / P95 / nominal / spread envelopes for 1D slices, 2D contours,
 3D surfaces, and single-schedule point evaluations.
 
-Import invariant: NEVER import ``modal`` or ``streamlit_app`` at module level;
-resolve the active app module lazily via ``app_ref.get_app_module()``.
+Import invariant: NEVER import ``modal`` or ``streamlit_app`` at module level.
 """
 
 import math
@@ -18,6 +17,9 @@ import streamlit as st
 
 
 from core import physics  # noqa: E402 - read-only post-laminar thermal coupling
+from core import response_surface  # noqa: E402
+from core import scoring  # noqa: E402
+from core.mill_config import SPECS  # noqa: E402
 
 # ----------------------------------------------------------------------------- defaults
 DEFAULT_CHEM_DEVIATIONS = {
@@ -114,13 +116,6 @@ _FALLBACK_UI_META = {
 
 
 # ----------------------------------------------------------------------------- internal helpers
-def _app():
-    """Resolve the active streamlit_app module lazily without circular imports."""
-    from core import app_ref  # noqa: PLC0415
-
-    return app_ref.get_app_module()
-
-
 def _validate_mill(mill):
     if mill not in ("Plate", "HRC"):
         raise ValueError(f"Unsupported mill route: {mill!r} (expected 'Plate' or 'HRC')")
@@ -331,28 +326,28 @@ def _build_perturbed_frame(mill, raw, swept_arrays, active_devs, n_draws, couple
     return frame
 
 
-def _spec_default_map(app, mill):
+def _spec_default_map(mill):
     try:
-        return {row[1]: float(row[6]) for row in app.SPECS[mill]}
+        return {row[1]: float(row[6]) for row in SPECS[mill]}
     except Exception:
         return {}
 
 
-def _apply_slice_guardrail(app, mill, x_key, xs_arr, df_scores):
+def _apply_slice_guardrail(mill, x_key, xs_arr, df_scores):
     if mill != "Plate" or x_key != "ACC_Laminar_Header" or len(xs_arr) < 2:
         return df_scores
     if np.all(np.diff(xs_arr) >= 0.0):
-        return app.monotone_guardrail(df_scores, x_key, mill)
+        return response_surface.monotone_guardrail(df_scores, x_key, mill)
     order = np.argsort(xs_arr, kind="mergesort")
     inv = np.argsort(order)
-    guarded = app.monotone_guardrail(df_scores.iloc[order].reset_index(drop=True), x_key, mill)
+    guarded = response_surface.monotone_guardrail(df_scores.iloc[order].reset_index(drop=True), x_key, mill)
     return guarded.iloc[inv].reset_index(drop=True)
 
 
-def _apply_grid_guardrail(app, mill, x_key, y_key, xs_arr, ys_arr, target, arr, axis_offset=0):
+def _apply_grid_guardrail(mill, x_key, y_key, xs_arr, ys_arr, target, arr, axis_offset=0):
     if mill != "Plate":
         return arr
-    sign = getattr(app, "HEADER_SWEEP_SIGN", {}).get(target)
+    sign = response_surface.HEADER_SWEEP_SIGN.get(target)
     if sign is None:
         return arr
     if x_key == "ACC_Laminar_Header":
@@ -406,13 +401,12 @@ def score_slice_with_deviations(
             for key in y_keys
         }
 
-    app = _app()
     raw = dict(raw or {})
     active_devs = active_deviations(deviations)
 
     nom_frame = _build_nominal_frame(mill, raw, {x_key: xs_arr}, couple_post)
-    nom_scores = app.score_frame(mill, nom_frame, engine=engine)
-    nom_scores = _apply_slice_guardrail(app, mill, x_key, xs_arr, nom_scores)
+    nom_scores = scoring.score_frame(mill, nom_frame, engine=engine)
+    nom_scores = _apply_slice_guardrail(mill, x_key, xs_arr, nom_scores)
 
     present_keys = [k for k in y_keys if k in nom_scores.columns]
     if not present_keys:
@@ -432,11 +426,11 @@ def score_slice_with_deviations(
         return out
 
     n_draws = max(1, int(n_draws))
-    spec_defaults = _spec_default_map(app, mill)
+    spec_defaults = _spec_default_map(mill)
     pert_frame = _build_perturbed_frame(
         mill, raw, {x_key: xs_arr}, active_devs, n_draws, couple_post, seed, spec_defaults
     )
-    scored = app.score_frame(mill, pert_frame, engine=engine)
+    scored = scoring.score_frame(mill, pert_frame, engine=engine)
 
     mat_by_key = {
         key: pd.to_numeric(scored[key], errors="coerce").to_numpy(dtype=float).reshape(n_draws, nx)
@@ -452,7 +446,7 @@ def score_slice_with_deviations(
                 k: (mat[d][order] if order is not None else mat[d])
                 for k, mat in mat_by_key.items()
             }
-            guarded = app.monotone_guardrail(pd.DataFrame(sub_dict), x_key, mill)
+            guarded = response_surface.monotone_guardrail(pd.DataFrame(sub_dict), x_key, mill)
             for k, mat in mat_by_key.items():
                 vals = guarded[k].to_numpy(dtype=float)
                 mat[d] = vals[inv_order] if inv_order is not None else vals
@@ -507,7 +501,6 @@ def score_grid_with_deviations(
         empty = np.empty((nx, ny), dtype=float)
         return {k: empty.copy() for k in ("nominal", "p05", "p50", "p95", "spread")}
 
-    app = _app()
     raw = dict(raw or {})
     active_devs = active_deviations(deviations)
 
@@ -516,13 +509,13 @@ def score_grid_with_deviations(
         y_key: np.tile(ys_arr, nx),
     }
     nom_frame = _build_nominal_frame(mill, raw, swept_arrays, couple_post)
-    nom_scores = app.score_frame(mill, nom_frame, engine=engine)
+    nom_scores = scoring.score_frame(mill, nom_frame, engine=engine)
     if target not in nom_scores.columns:
         nans = np.full((nx, ny), np.nan, dtype=float)
         return {k: nans.copy() for k in ("nominal", "p05", "p50", "p95", "spread")}
 
     z_nom = pd.to_numeric(nom_scores[target], errors="coerce").to_numpy(dtype=float).reshape(nx, ny)
-    z_nom = _apply_grid_guardrail(app, mill, x_key, y_key, xs_arr, ys_arr, target, z_nom, axis_offset=0)
+    z_nom = _apply_grid_guardrail(mill, x_key, y_key, xs_arr, ys_arr, target, z_nom, axis_offset=0)
 
     if not active_devs:
         return {
@@ -534,11 +527,11 @@ def score_grid_with_deviations(
         }
 
     n_draws = max(1, int(n_draws))
-    spec_defaults = _spec_default_map(app, mill)
+    spec_defaults = _spec_default_map(mill)
     pert_frame = _build_perturbed_frame(
         mill, raw, swept_arrays, active_devs, n_draws, couple_post, seed, spec_defaults
     )
-    scored = app.score_frame(mill, pert_frame, engine=engine)
+    scored = scoring.score_frame(mill, pert_frame, engine=engine)
     if target not in scored.columns:
         return {
             "nominal": z_nom.copy(),
@@ -549,7 +542,7 @@ def score_grid_with_deviations(
         }
 
     mat = pd.to_numeric(scored[target], errors="coerce").to_numpy(dtype=float).reshape(n_draws, nx, ny)
-    mat = _apply_grid_guardrail(app, mill, x_key, y_key, xs_arr, ys_arr, target, mat, axis_offset=1)
+    mat = _apply_grid_guardrail(mill, x_key, y_key, xs_arr, ys_arr, target, mat, axis_offset=1)
 
     z_p05 = np.nanpercentile(mat, 5.0, axis=0)
     z_p50 = np.nanpercentile(mat, 50.0, axis=0)
@@ -575,12 +568,11 @@ def evaluate_point_with_deviations(
 ):
     """Evaluate nominal and P05/P50/P95/spread at a single schedule point."""
     _validate_mill(mill)
-    app = _app()
     raw = dict(raw or {})
     active_devs = active_deviations(deviations)
 
     nom_frame = _build_nominal_frame(mill, raw, {}, couple_post)
-    nom_scores = app.score_frame(mill, nom_frame, engine=engine)
+    nom_scores = scoring.score_frame(mill, nom_frame, engine=engine)
     if target not in nom_scores.columns:
         return {k: float("nan") for k in ("nominal", "p05", "p50", "p95", "spread")}
 
@@ -595,11 +587,11 @@ def evaluate_point_with_deviations(
         }
 
     n_draws = max(1, int(n_draws))
-    spec_defaults = _spec_default_map(app, mill)
+    spec_defaults = _spec_default_map(mill)
     pert_frame = _build_perturbed_frame(
         mill, raw, {}, active_devs, n_draws, couple_post, seed, spec_defaults
     )
-    scored = app.score_frame(mill, pert_frame, engine=engine)
+    scored = scoring.score_frame(mill, pert_frame, engine=engine)
     if target not in scored.columns:
         return {"nominal": nom, "p05": nom, "p50": nom, "p95": nom, "spread": 0.0}
 

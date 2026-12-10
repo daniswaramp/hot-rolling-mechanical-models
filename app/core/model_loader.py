@@ -133,7 +133,7 @@ def compute_physical_indicators(raw_dict: dict, mill_type: str) -> dict:
     """
     Computes real-time physical metallurgy indicators for user feedback.
 
-    Reads the shared formulas from app/physics.py and clips the inputs to the same bounds the
+    Reads the shared formulas from app/core/physics.py and clips the inputs to the same bounds the
     mill's feature module applies, so the card agrees with what a model actually sees.
     """
     from core import physics as ph

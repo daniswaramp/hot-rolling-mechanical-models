@@ -7,7 +7,6 @@ workbook and the real models/applicability_domain.json envelope.
 """
 
 import os
-import sys
 
 import numpy as np
 import pytest
@@ -16,18 +15,15 @@ TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
 
-for p in [REPO_ROOT, APP_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
 from core import physics  # noqa: E402
 from core import spec_checker as sc  # noqa: E402
 from core import explainer  # noqa: E402
-import streamlit_app as sa  # noqa: E402
+from core import mill_config  # noqa: E402
+from core import response_surface  # noqa: E402
 
 
 def _plate_default_schedule():
-    values = {row[1]: row[6] for row in sa.PLATE_SPEC}
+    values = {row[1]: row[6] for row in mill_config.PLATE_SPEC}
     values["Rolling_Type"] = "AR"
     values["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
         values["FM_Finish_Temp"], values["ACC_Laminar_Header"], values["Plate_T_mm"])
@@ -49,7 +45,7 @@ def test_iso_line_value_a572_50_tensile():
     label = _a572_50_label()
     if label is None:
         pytest.skip("no A 572 50 tier in the shipped workbook")
-    val = sa.iso_line_value("Plate", label, "TS_BN", 16.0)
+    val = response_surface.iso_line_value("Plate", label, "TS_BN", 16.0)
     assert val is not None and np.isfinite(val)
     assert val == pytest.approx(450.0), f"{label} TS_BN min came out {val}"
 
@@ -60,16 +56,16 @@ def test_iso_line_value_skips_max_and_missing_requirements():
     label = _a572_50_label()
     if label is not None:
         # the tier states no Z_Test (through-thickness RA) limit -> no iso-line
-        assert sa.iso_line_value("Plate", label, "Z_Test", 16.0) is None
+        assert response_surface.iso_line_value("Plate", label, "Z_Test", 16.0) is None
     # JIS G 3101 SS 400 carries BOTH a TS min (400) and a TS max ceiling (510):
     # the min-type floor must win for the iso-line overlay.
     ss400 = next((l for l in labels if "3101" in l and "400" in l), None)
     if ss400 is not None:
-        val = sa.iso_line_value("HRC", ss400, "TS_BN", 6.0)
+        val = response_surface.iso_line_value("HRC", ss400, "TS_BN", 6.0)
         assert val is not None and val == pytest.approx(400.0), \
             "min-type requirement must win over the max-type ceiling"
     # unknown tier label -> None, never an exception
-    assert sa.iso_line_value("Plate", "definitely not a tier", "TS_BN", 16.0) is None
+    assert response_surface.iso_line_value("Plate", "definitely not a tier", "TS_BN", 16.0) is None
 
 
 def test_surface_ood_mask_default_false_extreme_true():
@@ -82,21 +78,21 @@ def test_surface_ood_mask_default_false_extreme_true():
     p01, p99 = float(domain[key]["p01"]), float(domain[key]["p99"])
 
     # default schedule + default-ish sweep: everything inside the envelope
-    m_in = sa.surface_ood_mask("Plate", np.array([float(raw[key])]),
+    m_in = response_surface.surface_ood_mask("Plate", np.array([float(raw[key])]),
                                np.array([float(raw["ACC_Temp_Post_Laminar"])]),
                                key, "ACC_Temp_Post_Laminar", raw)
     assert m_in.shape == (1, 1)
     assert not m_in.any(), "default schedule must sit inside the historical envelope"
 
     # sweep well below P01: every grid point flagged
-    m_out = sa.surface_ood_mask("Plate", np.array([p01 - 50.0, p01 - 60.0]),
+    m_out = response_surface.surface_ood_mask("Plate", np.array([p01 - 50.0, p01 - 60.0]),
                                 np.array([float(raw["ACC_Temp_Post_Laminar"])]),
                                 key, "ACC_Temp_Post_Laminar", raw)
     assert m_out.shape == (2, 1)
     assert m_out.all(), "values far below P01 must be flagged out-of-envelope"
 
     # a value above P99 flags too
-    m_hi = sa.surface_ood_mask("Plate", np.array([p99 + 50.0]),
+    m_hi = response_surface.surface_ood_mask("Plate", np.array([p99 + 50.0]),
                                np.array([float(raw["ACC_Temp_Post_Laminar"])]),
                                key, "ACC_Temp_Post_Laminar", raw)
     assert m_hi.all()

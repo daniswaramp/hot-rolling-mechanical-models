@@ -7,7 +7,6 @@ pinning formula.
 """
 
 import os
-import sys
 
 import numpy as np
 import pytest
@@ -15,10 +14,6 @@ import pytest
 TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
-
-for p in [REPO_ROOT, APP_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
 
 from core import precipitation as ppt  # noqa: E402
 

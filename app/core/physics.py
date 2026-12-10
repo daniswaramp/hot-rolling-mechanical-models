@@ -8,7 +8,7 @@ prediction. This module holds the forms the derived-metrics card documents, appl
 clipped inputs the models see, so card and model agree at the extremes.
 
 The NLR constitutive fits are a separate exception: their coefficients were fitted on their own
-narrower term definitions (scripts/parse_nlr.py::term_values), which streamlit_app keeps inside
+narrower term definitions (scripts/data/parse_nlr.py::term_values), which core/engines.py keeps inside
 the NLR term builder and labels as NLR terms rather than model physics.
 """
 

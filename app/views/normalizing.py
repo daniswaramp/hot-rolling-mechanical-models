@@ -8,8 +8,7 @@ Provides a fast, zero-Modal-dispatch interactive normalizing simulator inside St
 - 4-way comparison (As-Rolled ML BN, Shipped ML AN, Modal-Tuned Physics AN, Hybrid Physics+ML),
   constitutive waterfall decomposition, sensitivity sweeps, and Modal Cloud calibration parity
 
-Import invariant: NEVER import ``modal`` or ``streamlit_app`` at module level; resolve the
-active app module lazily through ``app_ref.get_app_module()``.
+Import invariant: NEVER import ``modal`` or ``streamlit_app`` at module level.
 """
 
 import html as html_lib
@@ -22,6 +21,7 @@ import streamlit as st
 
 
 from core import normalizing_physics as np_phys  # noqa: E402
+from core import scoring  # noqa: E402
 
 # ----------------------------------------------------------------------------- palette & styling
 INK = "#0b0d10"
@@ -83,13 +83,6 @@ WATERFALL_LABELS = [
 ]
 
 
-def _app():
-    """Resolve the active streamlit_app module lazily without circular imports."""
-    from core import app_ref  # noqa: PLC0415
-
-    return app_ref.get_app_module()
-
-
 def _shade(hex_color, factor):
     """Lighter (factor > 0) or darker (factor < 0) step of a hex colour."""
     hex_color = hex_color.lstrip("#")
@@ -128,10 +121,9 @@ def _base_fig(title, x_title, y_title, height=390):
 
 
 def _safe_ml_preds(mill, raw, engine):
-    """Score the active schedule through streamlit_app without crashing on missing artifacts."""
+    """Score the active schedule through the scoring layer without crashing on missing artifacts."""
     try:
-        app_mod = _app()
-        return app_mod.predict_selected_engine(mill, raw, engine) or {}
+        return scoring.predict_selected_engine(mill, raw, engine) or {}
     except Exception:  # noqa: BLE001
         return {}
 

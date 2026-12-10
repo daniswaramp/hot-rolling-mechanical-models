@@ -9,8 +9,8 @@ This pass applies the same rule as `Plate/script/ml/data_prep.py` (rescale by
 10/100/1000 when the result lands inside the band, otherwise blank the cell),
 drops exact duplicate rows, and writes an audit trail next to the reports.
 
-    python app/sanitise_training_tables.py --mill Plate [--dry-run]
-    python app/sanitise_training_tables.py --mill Both
+    python scripts/data/sanitise_training_tables.py --mill Plate [--dry-run]
+    python scripts/data/sanitise_training_tables.py --mill Both
 """
 
 import argparse

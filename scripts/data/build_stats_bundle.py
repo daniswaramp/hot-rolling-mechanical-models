@@ -7,7 +7,7 @@ entered in the form.
 
 Run from the repo root or the app folder:
 
-    python app/build_stats_bundle.py
+    python scripts/data/build_stats_bundle.py
 """
 
 import json
@@ -22,7 +22,7 @@ APP_DIR = os.path.join(ROOT, "app")
 sys.path.insert(0, APP_DIR)
 
 from core import training_stats as ts  # noqa: E402
-from streamlit_app import SPECS  # noqa: E402  (only the input table is used)
+from core.mill_config import SPECS  # noqa: E402  (only the input table is used)
 
 OUT = os.path.join(ROOT, "models", "training_stats.json")
 
