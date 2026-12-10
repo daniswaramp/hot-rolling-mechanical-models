@@ -345,7 +345,7 @@ def test_modal_warm_models_is_idempotent_and_called_after_enter_repo(monkeypatch
     import modal_jobs
 
     for filename, mod in (("modal_app.py", modal_app), ("modal_jobs.py", modal_jobs)):
-        path = os.path.join(REPO_ROOT, filename)
+        path = os.path.join(REPO_ROOT, "cloud", filename)
         with open(path, "r", encoding="utf-8") as handle:
             tree = ast.parse(handle.read())
         assert hasattr(mod, "_WARMED")

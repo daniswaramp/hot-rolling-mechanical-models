@@ -2,7 +2,7 @@
 
 Deploy once from anywhere, with Modal credentials in the environment::
 
-    modal deploy modal_jobs.py
+    modal deploy cloud/modal_jobs.py
 
 App name: ``hrcm-jobs``. Four functions, each invoked only by an explicit user action in the
 Streamlit UI ("Build atlas", "Load last atlas", "Update shadow", "Load last calibration"):
@@ -53,7 +53,8 @@ import sys
 
 import modal
 
-REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+# This file lives in cloud/; the mounted repository root is its parent.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REMOTE_REPO = "/root/repo"
 REMOTE_APP_DIR = "/root/repo/app"
 

@@ -13,8 +13,7 @@ import os
 import sys
 from datetime import date
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP_DIR)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_PATH = os.path.join(ROOT, "models", "grade_templates.json")
 DEFAULT_SOURCE = r"C:\05. CASTING DATA\3. Internal Grade GRP\Internal_Grade_Database.xlsx"
 

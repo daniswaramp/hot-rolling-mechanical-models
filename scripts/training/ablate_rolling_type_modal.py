@@ -40,7 +40,7 @@ import tempfile
 
 import modal
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REMOTE_REPO = "/root/repo"
 
 ABLATION_JSON_PATH = os.path.join(REPO_ROOT, "models", "rolling_type_ablation.json")

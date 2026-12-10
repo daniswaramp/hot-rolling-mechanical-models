@@ -23,8 +23,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP_DIR)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEST = os.path.join(ROOT, "models", "applicability_domain.json")
 
 sys.path.insert(0, ROOT)

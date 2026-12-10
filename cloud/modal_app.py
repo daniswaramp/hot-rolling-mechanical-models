@@ -2,7 +2,7 @@
 
 Deploy once from anywhere, with Modal credentials in the environment::
 
-    modal deploy modal_app.py
+    modal deploy cloud/modal_app.py
 
 App name: ``hrcm-compute``. Five functions, each invoked only by an explicit user action in
 the Streamlit UI ("Calculate", "Calculate scores", "Calculate capability"):
@@ -43,7 +43,8 @@ import sys
 
 import modal
 
-REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+# This file lives in cloud/; the mounted repository root is its parent.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REMOTE_REPO = "/root/repo"
 REMOTE_APP_DIR = "/root/repo/app"
 

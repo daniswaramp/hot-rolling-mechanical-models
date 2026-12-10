@@ -22,8 +22,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP_DIR)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 ROUTES = {
     "Plate": {

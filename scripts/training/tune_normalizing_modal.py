@@ -31,7 +31,7 @@ import sys
 
 import modal
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REMOTE_REPO = "/root/repo"
 OUT_JSON_PATH = os.path.join(REPO_ROOT, "models", "normalizing_calibration.json")
 

@@ -24,8 +24,8 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(APP_DIR)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+APP_DIR = os.path.join(ROOT, "app")
 sys.path.insert(0, APP_DIR)
 
 import training_stats as ts  # noqa: E402
