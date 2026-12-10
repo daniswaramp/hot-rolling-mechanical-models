@@ -8,7 +8,6 @@ of degrading. These tests pin the guards in place.
 
 import json
 import os
-import sys
 
 import numpy as np
 import pytest
@@ -19,15 +18,16 @@ APP_DIR = os.path.join(REPO_ROOT, "app")
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 HRC_DIR = os.path.join(REPO_ROOT, "HRC")
 
-for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-import model_loader as ml  # noqa: E402
-import streamlit_app as app  # noqa: E402
-import explainer  # noqa: E402
-import constraints as cons  # noqa: E402
-import physics  # noqa: E402
+from core import model_loader as ml  # noqa: E402
+from views import capability as capability_view  # noqa: E402
+from views import diagnostics  # noqa: E402
+from core import mill_config  # noqa: E402
+from core import scoring  # noqa: E402
+from views import surface as surface_view  # noqa: E402
+from views import ui  # noqa: E402
+from core import explainer  # noqa: E402
+from core import constraints as cons  # noqa: E402
+from core import physics  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
 SCORE_ENGINES = ["Champion GBDT (Recommended)", "CatBoost", "XGBoost", "LightGBM",
@@ -39,9 +39,9 @@ SCORE_ENGINES = ["Champion GBDT (Recommended)", "CatBoost", "XGBoost", "LightGBM
 @pytest.mark.parametrize("mill", MILLS)
 def test_every_engine_scores_every_target(mill, engine):
     """No engine may raise, and every shipped target must come back finite."""
-    preds = app.predict_selected_engine(mill, app.defaults(mill), engine)
+    preds = scoring.predict_selected_engine(mill, mill_config.defaults(mill), engine)
     assert preds, f"{mill}/{engine} returned nothing"
-    for key in app.TARGET_LABEL[mill]:
+    for key in mill_config.TARGET_LABEL[mill]:
         assert key in preds, f"{mill}/{engine} omitted {key}"
         value = preds[key].get("pred", np.nan)
         assert np.isfinite(value), f"{mill}/{engine}/{key} scored {value!r}: {preds[key].get('error')}"
@@ -50,14 +50,14 @@ def test_every_engine_scores_every_target(mill, engine):
 @pytest.mark.parametrize("mill", MILLS)
 def test_every_input_at_its_extremes_scores(mill):
     """Min and max of every slider, and the degenerate combinations between them."""
-    defaults = app.defaults(mill)
-    rows = {row[1]: row for row in app.SPECS[mill]}
+    defaults = mill_config.defaults(mill)
+    rows = {row[1]: row for row in mill_config.SPECS[mill]}
     for key, row in rows.items():
         for extreme in (row[4], row[5]):
             raw = dict(defaults)
             raw[key] = float(extreme)
-            preds = app.predict_selected_engine(mill, raw, "Champion GBDT (Recommended)")
-            for t_key in app.TARGET_LABEL[mill]:
+            preds = scoring.predict_selected_engine(mill, raw, "Champion GBDT (Recommended)")
+            for t_key in mill_config.TARGET_LABEL[mill]:
                 assert t_key in preds, f"{mill} {key}={extreme} dropped {t_key}"
                 err = preds[t_key].get("error")
                 if err:
@@ -67,7 +67,7 @@ def test_every_input_at_its_extremes_scores(mill):
 
 def test_hrc_degenerate_schedules_do_not_crash():
     """Zero draft, inverted coiling temperature, empty chemistry."""
-    defaults = app.defaults("HRC")
+    defaults = mill_config.defaults("HRC")
     cases = [
         dict(defaults, TB_Ratio=1.0, TB_Thick_mm=defaults["Coil_T_mm"]),  # zero draft
         dict(defaults, Temp_CT_Top_C=750.0, Temp_FT_Avg_C=750.0),   # coiling above finishing
@@ -75,8 +75,8 @@ def test_hrc_degenerate_schedules_do_not_crash():
         dict(defaults, Coil_T_mm=1.8),                              # the old optimizer-crash gauge
     ]
     for raw in cases:
-        preds = app.predict_selected_engine("HRC", raw, "Champion GBDT (Recommended)")
-        for t_key in app.TARGET_LABEL["HRC"]:
+        preds = scoring.predict_selected_engine("HRC", raw, "Champion GBDT (Recommended)")
+        for t_key in mill_config.TARGET_LABEL["HRC"]:
             assert t_key in preds
             if preds[t_key].get("error"):
                 continue
@@ -86,24 +86,24 @@ def test_hrc_degenerate_schedules_do_not_crash():
 @pytest.mark.parametrize("mill", MILLS)
 def test_score_frame_is_nan_safe(mill):
     """The vectorised path must not propagate NaN through the normalizing coupling."""
-    frame = app.prepare_frame(mill, app_pd_frame(mill))
-    scored = app.score_frame(mill, frame, engine="Champion GBDT (Recommended)")
-    for key in app.TARGET_LABEL[mill]:
+    frame = scoring.prepare_frame(mill, app_pd_frame(mill))
+    scored = scoring.score_frame(mill, frame, engine="Champion GBDT (Recommended)")
+    for key in mill_config.TARGET_LABEL[mill]:
         assert key in scored.columns, f"{mill} score_frame omitted {key}"
 
 
 def app_pd_frame(mill):
     """A one-row frame of the mill defaults, the shape the surface and batch paths build."""
     import pandas as pd
-    return pd.DataFrame([app.defaults(mill)])
+    return pd.DataFrame([mill_config.defaults(mill)])
 
 
 def test_single_target_never_raises():
     """The helper the surface and capability tabs lean on returns (nan, reason), not an exception."""
-    value, err = app.single_target("HRC", app.defaults("HRC"), "Champion GBDT (Recommended)", "TS_BN")
+    value, err = scoring.single_target("HRC", mill_config.defaults("HRC"), "Champion GBDT (Recommended)", "TS_BN")
     assert np.isfinite(value) and err == ""
     # a target the engine cannot produce comes back as nan + a reason
-    value, err = app.single_target("Plate", app.defaults("Plate"), "Champion GBDT (Recommended)", "Nope")
+    value, err = scoring.single_target("Plate", mill_config.defaults("Plate"), "Champion GBDT (Recommended)", "Nope")
     assert not np.isfinite(value) and err
 
 
@@ -112,17 +112,17 @@ def test_prune_stale_widget_key_clears_out_of_options_value():
     """The response-surface crash: options shrink, the persisted value leaves the list."""
     import streamlit as st
     st.session_state["y_HRC"] = "Chem_Mn"
-    app.prune_stale_widget_key("y_HRC", ["Temp_FT_Avg_C", "Temp_CT_Top_C", "Coil_T_mm"])
+    ui.prune_stale_widget_key("y_HRC", ["Temp_FT_Avg_C", "Temp_CT_Top_C", "Coil_T_mm"])
     assert "y_HRC" not in st.session_state
     st.session_state["y_HRC"] = "Coil_T_mm"
-    app.prune_stale_widget_key("y_HRC", ["Temp_FT_Avg_C", "Coil_T_mm", "Chem_C"])
+    ui.prune_stale_widget_key("y_HRC", ["Temp_FT_Avg_C", "Coil_T_mm", "Chem_C"])
     assert st.session_state["y_HRC"] == "Coil_T_mm"
 
 
 def test_spec_rows_are_wellformed():
     """A malformed row used to raise inside schedule_inputs' unpacking and kill both routes."""
     for mill in MILLS:
-        for row in app.SPECS[mill]:
+        for row in mill_config.SPECS[mill]:
             assert len(row) == 8, f"{mill}/{row[1]}: {len(row)} fields"
             group, key, label, unit, lo, hi, default, step = row
             assert isinstance(lo, float) and isinstance(hi, float)
@@ -134,7 +134,7 @@ def test_spec_rows_are_wellformed():
 def test_optimizer_gauge_window_covers_the_mill_range():
     """The optimizer used to hardcode min_value 3.0 and reject thin Steckel coil."""
     for mill in MILLS:
-        row = app.spec_map(mill)["Coil_T_mm" if mill == "HRC" else "Plate_T_mm"]
+        row = mill_config.spec_map(mill)["Coil_T_mm" if mill == "HRC" else "Plate_T_mm"]
         assert row[4] >= 0.0
         # the widget window is derived from the spec row, so its own minimum must fit
         assert row[4] < row[5]
@@ -164,7 +164,7 @@ def test_domain_covers_the_optimizer_window_keys():
 def test_plate_defaults_no_longer_trip_the_extrapolation_banner():
     """ACC_Laminar_Header's swapped-column percentiles flagged every ordinary Plate schedule."""
     for mill in MILLS:
-        warnings, _notices = explainer.check_applicability_domain(mill, app.defaults(mill))
+        warnings, _notices = explainer.check_applicability_domain(mill, mill_config.defaults(mill))
         assert warnings == [], f"{mill} defaults flagged: {[w['param'] for w in warnings]}"
 
 
@@ -183,7 +183,7 @@ def test_domain_has_no_impossible_extremes():
 # --------------------------------------------------------------------------- physics
 def test_indicators_read_from_the_shared_physics_module():
     """The derived-metrics card and app/physics.py must agree exactly."""
-    for mill, raw in (("Plate", app.defaults("Plate")), ("HRC", app.defaults("HRC"))):
+    for mill, raw in (("Plate", mill_config.defaults("Plate")), ("HRC", mill_config.defaults("HRC"))):
         ind = ml.compute_physical_indicators(raw, mill)
         c = raw["Chem_C"]
         expected_ar3 = physics.ar3(c, raw["Chem_Mn"], raw["Chem_Cu"], raw["Chem_Cr"],
@@ -198,13 +198,13 @@ def test_indicators_read_from_the_shared_physics_module():
 def test_indicators_clip_like_the_feature_modules():
     """A card computed on unclipped inputs disagreed with the model at the extremes."""
     import math
-    raw = dict(app.defaults("HRC"), Coil_T_mm=0.5, TB_Thick_mm=70.0)
+    raw = dict(mill_config.defaults("HRC"), Coil_T_mm=0.5, TB_Thick_mm=70.0)
     ind = ml.compute_physical_indicators(raw, "HRC")
     # the HRC feature module clips coil thickness to 1.5 mm, so the card must use 1.5 too
     assert ind["true_strain"] == pytest.approx(
         math.log(max(70.0, 1.5 * 1.05) / 1.5), rel=1e-6)
     # and an over-thick transfer bar is clipped to the same 105 mm ceiling
-    raw = dict(app.defaults("HRC"), TB_Thick_mm=200.0)
+    raw = dict(mill_config.defaults("HRC"), TB_Thick_mm=200.0)
     ind = ml.compute_physical_indicators(raw, "HRC")
     assert ind["true_strain"] == pytest.approx(math.log(105.0 / 6.0), rel=1e-6)
 
@@ -214,9 +214,9 @@ def test_bundle_feature_columns_handles_both_schemas():
     """Plate bundles carry 'features', HRC bundles carry 'feature_names'; one resolver for both."""
     import pandas as pd
     for mill in MILLS:
-        frame = app.prepare_frame(mill, pd.DataFrame([app.defaults(mill)]))
-        X = app.feature_matrix(mill, frame)
-        for target in app.TARGET_LABEL[mill]:
+        frame = scoring.prepare_frame(mill, pd.DataFrame([mill_config.defaults(mill)]))
+        X = scoring.feature_matrix(mill, frame)
+        for target in mill_config.TARGET_LABEL[mill]:
             bundle = ml.load_model_bundle(mill, target)
             if bundle is None:
                 continue
@@ -236,7 +236,7 @@ def test_bundle_feature_columns_handles_both_schemas():
 def test_shipped_bundles_carry_a_feature_list():
     """No bundle may rely on the engineered column order by accident."""
     for mill in MILLS:
-        for target in app.TARGET_LABEL[mill]:
+        for target in mill_config.TARGET_LABEL[mill]:
             bundle = ml.load_model_bundle(mill, target)
             if bundle is None:
                 continue
@@ -248,26 +248,26 @@ def test_shipped_bundles_carry_a_feature_list():
 # --------------------------------------------------------------------------- physics route & wiring
 def test_infer_rolling_route_physics_rules():
     """Rolling route must follow Boratto Tnr + ACC headers so contradictory combos are impossible."""
-    base = app.defaults("Plate")
-    assert app.infer_rolling_route(dict(base, FM_Finish_Temp=1100.0, ACC_Laminar_Header=8.0)) == "AR"
-    assert app.infer_rolling_route(dict(base, FM_Finish_Temp=820.0, ACC_Laminar_Header=8.0)) == "TMCP"
-    assert app.infer_rolling_route(dict(base, FM_Finish_Temp=820.0, ACC_Laminar_Header=0.0)) == "CR"
-    assert app.infer_rolling_route(
+    base = mill_config.defaults("Plate")
+    assert scoring.infer_rolling_route(dict(base, FM_Finish_Temp=1100.0, ACC_Laminar_Header=8.0)) == "AR"
+    assert scoring.infer_rolling_route(dict(base, FM_Finish_Temp=820.0, ACC_Laminar_Header=8.0)) == "TMCP"
+    assert scoring.infer_rolling_route(dict(base, FM_Finish_Temp=820.0, ACC_Laminar_Header=0.0)) == "CR"
+    assert scoring.infer_rolling_route(
         dict(base, FM_Finish_Temp=920.0, ACC_Laminar_Header=0.0, FM_Temp_Before_Rolling=950.0)
     ) == "CR"
-    assert app.infer_rolling_route(
+    assert scoring.infer_rolling_route(
         dict(base, FM_Finish_Temp=920.0, ACC_Laminar_Header=0.0, FM_Temp_Before_Rolling=1050.0)
     ) == "AR"
 
 
 def test_delivery_condition_decoupled_from_rolling_type():
     """Spec checking reads Delivery_Condition independently of Rolling_Type, plus BUILD stamp."""
-    import spec_checker as sc
+    from core import spec_checker as sc
 
-    assert app.BUILD == "2026-11-20 · Ranged feasibility · surface ± deviations · TB_Ratio · pure-physics route"
-    raw_tmcp_ar = dict(app.defaults("Plate"), Rolling_Type="TMCP", Delivery_Condition="AR")
-    raw_tmcp_n = dict(app.defaults("Plate"), Rolling_Type="TMCP", Delivery_Condition="N")
-    preds = app.predict_selected_engine("Plate", raw_tmcp_ar, "Champion GBDT (Recommended)")
+    assert ui.BUILD == "2026-11-20 · Ranged feasibility · surface ± deviations · TB_Ratio · pure-physics route"
+    raw_tmcp_ar = dict(mill_config.defaults("Plate"), Rolling_Type="TMCP", Delivery_Condition="AR")
+    raw_tmcp_n = dict(mill_config.defaults("Plate"), Rolling_Type="TMCP", Delivery_Condition="N")
+    preds = scoring.predict_selected_engine("Plate", raw_tmcp_ar, "Champion GBDT (Recommended)")
     ind = ml.compute_physical_indicators(raw_tmcp_ar, "Plate")
 
     if sc.spec_available():
@@ -289,9 +289,9 @@ def test_wired_capability_surface_deviations_and_ablation_smoke():
     """Smoke-test wired feasibility tabs, surface deviation modes, and diagnostics expander."""
     import streamlit as st
 
-    raw_plate = app.defaults("Plate")
+    raw_plate = mill_config.defaults("Plate")
     # 1. Ranged feasibility & capability tabs
-    app.view_capability("Plate", raw_plate)
+    capability_view.view_capability("Plate", raw_plate)
 
     # 2. Response surface across 2D contour, 3D surface, and 1D slice with deviations active
     st.session_state["sdev_on_Plate"] = True
@@ -304,11 +304,11 @@ def test_wired_capability_surface_deviations_and_ablation_smoke():
             st.session_state["sdev_mode_Plate"] = "Conservative lower bound (P05)"
         elif view_name == "3D surface":
             st.session_state["sdev_mode_Plate"] = "Uncertainty spread (P95 − P05)"
-        app.view_surface("Plate", raw_plate)
+        surface_view.view_surface("Plate", raw_plate)
 
     # Clean up deviation state so later tests aren't affected
     st.session_state["sdev_on_Plate"] = False
 
     # 3. Diagnostics & ablation summary
-    app.view_diagnostics("Plate")
+    diagnostics.view_diagnostics("Plate")
 

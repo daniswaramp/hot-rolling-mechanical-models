@@ -2,7 +2,6 @@
 
 import ast
 import os
-import sys
 
 import numpy as np
 import pytest
@@ -11,14 +10,12 @@ TEST_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
 
-for p in [REPO_ROOT, APP_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-import feasibility as feas  # noqa: E402
-import physics  # noqa: E402
-import spec_checker as sc  # noqa: E402
-import streamlit_app as app  # noqa: E402
+from core import feasibility as feas  # noqa: E402
+from core import physics  # noqa: E402
+from core import spec_checker as sc  # noqa: E402
+from core import mill_config  # noqa: E402
+from core import scoring  # noqa: E402
+from views import feasibility as feas_view  # noqa: E402
 
 
 def _clear_feas_state():
@@ -34,7 +31,7 @@ def _clear_feas_state():
 
 
 def _default_ranges(mill, wide=False):
-    raw = app.defaults(mill)
+    raw = mill_config.defaults(mill)
     if mill == "Plate":
         if not wide:
             proc = {
@@ -86,7 +83,7 @@ def _default_ranges(mill, wide=False):
 
 # ------------------------------------------------------------------ 1. Import boundary
 def test_feasibility_respects_import_boundaries():
-    path = os.path.join(APP_DIR, "feasibility.py")
+    path = os.path.join(APP_DIR, "core", "feasibility.py")
     with open(path, "r", encoding="utf-8") as fh:
         tree = ast.parse(fh.read())
     forbidden = ("modal", "remote_compute", "remote_jobs", "streamlit_app")
@@ -97,6 +94,8 @@ def test_feasibility_respects_import_boundaries():
         elif isinstance(node, ast.ImportFrom):
             mod = (node.module or "").split(".")[0]
             assert mod not in forbidden, f"forbidden from-import: {mod}"
+            for alias in node.names:  # `from core import remote_jobs` names the module in the alias
+                assert alias.name not in forbidden, f"forbidden from-import: {node.module}.{alias.name}"
 
 
 # ------------------------------------------------------------------ 2. TB_Ratio & physics coupling
@@ -242,7 +241,7 @@ def test_conformal_pass_rate_strictly_stricter_than_point(mill):
 # ------------------------------------------------------------------ 5. Sensitivity direction & edge guards
 def test_sensitivity_direction_and_constant_param_guard():
     # Plate: vary headers [0, 8], finishing temp [760, 900], and gauge [10, 55] against YS_BN_min
-    raw_p = app.defaults("Plate")
+    raw_p = mill_config.defaults("Plate")
     proc_p = {
         "FM_Temp_Before_Rolling": (985.0, 985.0),  # constant -> must produce 0.0 corr/lift without NaN
         "FM_Finish_Temp": (760.0, 900.0),
@@ -278,7 +277,7 @@ def test_sensitivity_direction_and_constant_param_guard():
     assert by_param_p["Plate_T_mm"]["pass_lift_pct"] < 0.0
 
     # HRC: hotter coiling softens strength -> negative correlation & negative lift
-    raw_h = app.defaults("HRC")
+    raw_h = mill_config.defaults("HRC")
     proc_h = {
         "Temp_Transfer_Bar_C": (937.0, 937.0),
         "Temp_FT_Avg_C": (820.0, 860.0),
@@ -305,13 +304,13 @@ def test_sensitivity_direction_and_constant_param_guard():
 # ------------------------------------------------------------------ 6. Single call, quantiles, determinism
 def test_single_score_frame_call_determinism_and_quantiles(monkeypatch):
     calls = []
-    real_score = app.score_frame
+    real_score = scoring.score_frame
 
     def spy_score(mill, frame, engine="Champion GBDT (Recommended)"):
         calls.append((mill, len(frame), engine))
         return real_score(mill, frame, engine=engine)
 
-    monkeypatch.setattr(app, "score_frame", spy_score)
+    monkeypatch.setattr(scoring, "score_frame", spy_score)
 
     raw, proc, geom = _default_ranges("HRC", wide=False)
     targets = {"YS_BN_min": 330.0, "TS_BN_min": 450.0, "TS_BN_max": 560.0, "EL_BN_min": 20.0}
@@ -346,18 +345,18 @@ def test_extract_spec_targets_reads_workbook():
 def test_view_ranged_feasibility_renders_bare_mode(mill, monkeypatch):
     import streamlit as st
 
-    raw = app.defaults(mill)
+    raw = mill_config.defaults(mill)
     _clear_feas_state()
     real_submit = st.form_submit_button
     try:
         # 1. Idle render (before submitting)
-        feas.view_ranged_feasibility(mill, raw)
+        feas_view.view_ranged_feasibility(mill, raw)
         assert f"feas_result_{mill}" not in st.session_state
 
         # 2. Submit path: seed 300 samples for fast test & force submit
         st.session_state[f"feas_samples_{mill}"] = 300
         monkeypatch.setattr(st, "form_submit_button", lambda *a, **k: bool(real_submit(*a, **k)) or True)
-        feas.view_ranged_feasibility(mill, raw, engine="Champion GBDT (Recommended)")
+        feas_view.view_ranged_feasibility(mill, raw, engine="Champion GBDT (Recommended)")
         stored = st.session_state.get(f"feas_result_{mill}")
         assert stored is not None and stored["error"] is None
         assert stored["n_samples"] == 300
@@ -365,7 +364,7 @@ def test_view_ranged_feasibility_renders_bare_mode(mill, monkeypatch):
 
         # 3. Replay path (no submit) renders stored result cleanly
         monkeypatch.setattr(st, "form_submit_button", real_submit)
-        feas.view_ranged_feasibility(mill, raw, engine="Champion GBDT (Recommended)")
+        feas_view.view_ranged_feasibility(mill, raw, engine="Champion GBDT (Recommended)")
     finally:
         monkeypatch.setattr(st, "form_submit_button", real_submit)
         _clear_feas_state()
@@ -379,10 +378,10 @@ def test_view_ranged_feasibility_apptest_prefill_and_submit():
         script = f"""
 import sys
 sys.path.insert(0, {APP_DIR!r})
-import streamlit_app as app
-import feasibility as feas
+from core import mill_config
+from views import feasibility as feas_view
 
-feas.view_ranged_feasibility("HRC", app.defaults("HRC"), engine="Champion GBDT (Recommended)")
+feas_view.view_ranged_feasibility("HRC", mill_config.defaults("HRC"), engine="Champion GBDT (Recommended)")
 """
         at = AppTest.from_string(script, default_timeout=30).run()
         assert not at.exception, at.exception

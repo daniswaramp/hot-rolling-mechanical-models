@@ -5,7 +5,6 @@ and After Normalizing (AN) Heavy Plates across multiple industrial steel grades.
 """
 
 import os
-import sys
 import pytest
 import numpy as np
 
@@ -14,12 +13,8 @@ REPO_ROOT = os.path.dirname(TEST_DIR)
 APP_DIR = os.path.join(REPO_ROOT, "app")
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 
-for p in [REPO_ROOT, APP_DIR, PLATE_DIR]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-import model_loader as ml
-import streamlit_app as app
+from core import model_loader as ml
+from core import scoring  # noqa: E402
 
 
 INDUSTRIAL_TEST_CASES = [
@@ -95,7 +90,7 @@ def test_normalizing_softening_invariants(case):
     3. EL_AN > EL_BN (Elongation increases due to dislocation annihilation)
     """
     raw = case["inputs"]
-    preds = app.predict_selected_engine("Plate", raw, "Champion GBDT (Recommended)")
+    preds = scoring.predict_selected_engine("Plate", raw, "Champion GBDT (Recommended)")
 
     ts_bn = preds["TS_BN"]["pred"]
     ts_an = preds["TS_AN"]["pred"]

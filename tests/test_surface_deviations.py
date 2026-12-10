@@ -4,7 +4,6 @@ Plate & HRC physical couplings, header monotonicity, and bare-mode + AppTest UI 
 
 import ast
 import os
-import sys
 
 import numpy as np
 import pandas as pd
@@ -16,13 +15,10 @@ APP_DIR = os.path.join(REPO_ROOT, "app")
 PLATE_DIR = os.path.join(REPO_ROOT, "Plate")
 HRC_DIR = os.path.join(REPO_ROOT, "HRC")
 
-for p in [REPO_ROOT, APP_DIR, PLATE_DIR, os.path.join(HRC_DIR, "script")]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
-
-import physics  # noqa: E402
-import streamlit_app as app  # noqa: E402
-import surface_deviations as sd  # noqa: E402
+from core import physics  # noqa: E402
+from core import mill_config  # noqa: E402
+from core import scoring  # noqa: E402
+from core import surface_deviations as sd  # noqa: E402
 
 MILLS = ["Plate", "HRC"]
 HAS_BOOSTED = os.path.isdir(os.path.join(REPO_ROOT, "models", "boosted_out"))
@@ -30,7 +26,7 @@ NEEDS_MODELS = pytest.mark.skipif(not HAS_BOOSTED, reason="models/boosted_out is
 
 
 def _sample_raw(mill, with_tb_ratio=True):
-    raw = dict(app.defaults(mill))
+    raw = dict(mill_config.defaults(mill))
     if mill == "Plate":
         raw["Rolling_Type"] = "AR"
         raw["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
@@ -48,7 +44,7 @@ def _sample_raw(mill, with_tb_ratio=True):
 
 # --------------------------------------------------------------------------- 1. import hygiene & defaults
 def test_surface_deviations_never_imports_modal_or_streamlit_app_at_module_level():
-    path = os.path.join(APP_DIR, "surface_deviations.py")
+    path = os.path.join(APP_DIR, "core", "surface_deviations.py")
     with open(path, "r", encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
     forbidden = {"modal", "streamlit_app"}
@@ -58,6 +54,7 @@ def test_surface_deviations_never_imports_modal_or_streamlit_app_at_module_level
                 assert alias.name.split(".")[0] not in forbidden
         elif isinstance(node, ast.ImportFrom):
             assert (node.module or "").split(".")[0] not in forbidden
+            assert not any(alias.name in forbidden for alias in node.names)
 
 
 def test_default_deviation_tables_and_active_filter():
@@ -283,13 +280,13 @@ def test_plate_header_sweep_applies_coupled_post_laminar_and_monotone_guardrail(
 @NEEDS_MODELS
 def test_scoring_is_single_vectorized_batch(monkeypatch):
     calls = []
-    orig = app.score_frame
+    orig = scoring.score_frame
 
     def spy_score(mill, frame, engine="Champion GBDT (Recommended)"):
         calls.append(len(frame))
         return orig(mill, frame, engine=engine)
 
-    monkeypatch.setattr(app, "score_frame", spy_score)
+    monkeypatch.setattr(scoring, "score_frame", spy_score)
     raw = _sample_raw("Plate", with_tb_ratio=True)
     sd.score_slice_with_deviations(
         "Plate", raw, "FM_Finish_Temp", np.linspace(780.0, 860.0, 5), ["TS_BN"], {"Chem_C": 0.01}, n_draws=12
@@ -307,11 +304,11 @@ def test_scoring_is_single_vectorized_batch(monkeypatch):
 # --------------------------------------------------------------------------- 4. UI controls (bare mode & AppTest)
 @pytest.mark.parametrize("mill", MILLS)
 def test_render_deviation_controls_bare_mode(mill):
-    enabled, devs, mode, n_draws = sd.render_deviation_controls(mill, app.SPECS[mill])
+    enabled, devs, mode, n_draws = sd.render_deviation_controls(mill, mill_config.SPECS[mill])
     assert enabled is False
     assert mode == "Conservative lower bound (P05)"
     assert n_draws == 12
-    chem_in_spec = [r[1] for r in app.SPECS[mill] if r[1].startswith("Chem_")]
+    chem_in_spec = [r[1] for r in mill_config.SPECS[mill] if r[1].startswith("Chem_")]
     for ck in chem_in_spec:
         assert ck in devs
         assert devs[ck] == pytest.approx(sd.DEFAULT_CHEM_DEVIATIONS[ck])
@@ -327,10 +324,10 @@ def test_render_deviation_controls_interactive_presets_and_toggles():
 import sys
 sys.path.insert(0, {APP_DIR!r})
 import streamlit as st
-import streamlit_app as app
-import surface_deviations as sd
+from core import mill_config
+from core import surface_deviations as sd
 
-out = sd.render_deviation_controls("Plate", app.SPECS["Plate"])
+out = sd.render_deviation_controls("Plate", mill_config.SPECS["Plate"])
 st.session_state["sdev_test_result"] = out
 """
     at = AppTest.from_string(script, default_timeout=20).run()

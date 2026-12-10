@@ -90,8 +90,8 @@ Raw manufacturing logs contain known human data-entry artifacts and instrumentat
 
 ---
 
-## 6. Subfolder Isolation & Privacy
+## 6. Repository Isolation & Privacy
 
-- Proprietary operational campaign workbooks reside strictly in local root workspace (`Plate/raw/`, `HRC/raw/`); the cleaned per-heat tables (`Plate/csv/`, `HRC/csv/`) and their audit logs stay out of the public mirror with them.
+- Proprietary operational campaign workbooks reside strictly in local root workspace (`Plate/raw/`, `HRC/raw/`); the cleaned per-heat tables (`Plate/csv/`, `HRC/csv/`) and their audit logs stay out of the public repository with them (`.gitignore` excludes `Plate/csv/` and `HRC/csv/`).
 - The public GitHub repository contains the sanitized feature schemas, pre-trained model binaries, the mill specification list (`specification-list/`, published deliberately because the Specification check tab reads it at runtime), documentation, and the interactive Streamlit application. No per-heat record is published.
-- Syncing between workspace and GitHub is managed strictly through `run_github_sync.bat`.
+- The repository itself is what GitHub serves (there is no separate mirror folder); the private tables never enter it.
