@@ -3,6 +3,12 @@
 For whoever picks this up next. `AGENTS.md` holds the invariants; this file holds the state, the
 reasons and the traps.
 
+## Layout
+
+`docs/STRUCTURE.md` is the map. In one line: `app/streamlit_app.py` is a thin entry, `app/core/`
+holds the calculations (no page code), `app/views/` one module per tab, `cloud/` the Modal apps,
+`scripts/` the offline builders and Modal training scripts.
+
 ## Run it
 
 ```cmd
@@ -35,17 +41,18 @@ so far.
 - Sidebar Model Engine selector allows toggling between Champion GBDT, CatBoost, XGBoost, LightGBM,
   Ensemble (.joblib), and OLS/Linear.
 - Bootstrap intervals by melt, shown beside every prediction instead of a bare R2.
-- Training CLIs and batch launchers removed from public mirror (maintained locally in workspace root).
+- Training CLIs and batch launchers are not in this repository (maintained locally in the author's
+  workspace); the Modal training scripts that are tracked live in `scripts/training/`.
 - Campaign sheets withheld. The history was squashed to one commit, because making the repo public
   alone would still have served the old blobs.
 - Specification workbook published in `specification-list/` (see above: the app reads it at runtime).
-- `app/physics.py` is the single source for the formulas the derived-metrics card displays. The
+- `app/core/physics.py` is the single source for the formulas the derived-metrics card displays. The
   feature modules are frozen and intentionally differ from it in places (see trap 7).
-- Normalizing coupling is applied in exactly one dict site (`predict_selected_engine`) and one
-  frame site (`score_frame`); the loader's `predict_single_sample` no longer couples, it only
+- Normalizing coupling is applied in exactly one dict site (`scoring.predict_selected_engine`) and one
+  frame site (`score_frame`, both in `app/core/scoring.py`); the loader's `predict_single_sample` no longer couples, it only
   clamps a finite prediction.
 - The OOD envelope in `models/applicability_domain.json` was computed from the raw logged columns.
-  Rebuild it from the cleaned tables with `python app/build_applicability_domain.py` where the
+  Rebuild it from the cleaned tables with `python scripts/data/build_applicability_domain.py` where the
   campaign sheets live; its `_caveats` block lists what is dropped and why.
 
 ## Traps
@@ -68,13 +75,24 @@ so far.
 7. The fitted Plate `sigma_ss` is 32.3 Mn + 83.2 Si + **354 P** + 38 Cu + **33 Ni** + 11 Mo − 30 Cr,
    with no Ti or N term, and its Ar3 carries a gauge term. The fitted HRC and documented Pickering
    forms differ (43 Ni, 80 Ti, 354 N, no gauge term). These are what the models were trained on, so
-   they are frozen; the card uses `app/physics.py`. Changing a feature module without retraining
+   they are frozen; the card uses `app/core/physics.py`. Changing a feature module without retraining
    silently shifts every prediction for that mill.
 8. A selectbox whose options shrink while its widget key persists (response-surface Y axis, engine
    dropdown, spec grade) raises StreamlitAPIException on a stale value. `prune_stale_widget_key`
    clears it; use it whenever an options list is computed from another widget.
 9. Widget bounds must come from the mill's own spec table. The optimizer's gauge input used to
    hardcode min 3.0 mm and crashed the Steckel tab on thin coil.
+
+10. Monkeypatching: tests replace `scoring.score_frame` and `engines.boosted_index`. Every caller must
+    reach them through the module (`scoring.score_frame(...)`), never `from core.scoring import
+    score_frame`, or the patch silently stops applying and the test passes against the real model.
+11. `core` must not import `views` or `streamlit_app`, and nothing may look the running script up in
+    `sys.modules`. Under `streamlit run` the script is `__main__`, not `streamlit_app`, so such a
+    lookup falls back silently (this is what the old `app_ref` / `_gauge_spec` code did). The layering
+    guards in `tests/test_atlas_shadow.py` enforce it.
+12. `core/model_loader.py` swallows an `ImportError` on the mill feature modules and sets
+    `engineer_*_features = None`. After moving anything under `Plate/` or `HRC/script/`, or editing the
+    path setup in `core/paths.py`, check both are not `None`; the smoke script does not catch it.
 
 ## Not done
 

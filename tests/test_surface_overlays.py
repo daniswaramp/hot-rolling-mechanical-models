@@ -1,5 +1,5 @@
 """
-Pure-helper tests for the response-surface overlays (app/streamlit_app.py, 2D contour branch).
+Pure-helper tests for the response-surface overlays (app/core/response_surface.py, 2D contour branch).
 
 No Streamlit rendering: the spec iso-line value resolver (iso_line_value) and the
 out-of-envelope grid mask (surface_ood_mask) are exercised directly, against the real GRP

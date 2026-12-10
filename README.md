@@ -8,7 +8,7 @@ mill coil off the reversing mill.
 Plate: 23,845 plates, 84 logged columns, ten certified properties including Charpy at 0, -20 and
 -40 °C and through-thickness reduction of area. Coil: 20,298 coils logged, 19,116 usable after
 the sanitising pass removed 1,182 duplicate records, three properties. Both tables carry a
-written audit trail (`reports/sanitise_log.csv` stays out of the public mirror with the heats).
+written audit trail (`reports/sanitise_log.csv` stays out of the public repository with the heats).
 
 ---
 
@@ -83,7 +83,7 @@ The **Pass schedule** tab classifies every pass of a drafted sequence into its s
 - **Data Card**: [`docs/DATA_CARD.md`](docs/DATA_CARD.md) (Gebru et al. compliant dataset governance)
 - **Model Registry**: [`models/registry.json`](models/registry.json) (Cryptographic SHA-256 hashes & conformal widths)
 - **Automated Test Suite**: `tests/` verifying schema contracts, physical invariants, conformal coverage, zero heat leakage, and the HRC route regression harness. The two zero-leakage tests skip on a clone without the private cleaned tables; everything else runs in CI.
-- **Hostile QA Battery**: 34 adversarial test cases (boundary fuzzing, string types, cryogenic/extreme temperatures, and model engine parity) run locally against the deployed build; they are not shipped in this public mirror.
+- **Hostile QA Battery**: 34 adversarial test cases (boundary fuzzing, string types, cryogenic/extreme temperatures, and model engine parity) run locally against the deployed build; they are not shipped in this repository.
 
 ---
 
@@ -109,7 +109,8 @@ are not, and that is what decides whether properties scatter.
 
 ## The App
 
-`app/streamlit_app.py` has nine modular sections:
+`app/streamlit_app.py` is the entry point; each section below is a module in `app/views/` on top of the
+calculation layer in `app/core/` (see [`docs/STRUCTURE.md`](docs/STRUCTURE.md)). Nine groups of tabs:
 1. **Simulator & TreeSHAP Attribution**: Single-plate forward prediction with metallurgical explainability.
 2. **Inverse Setpoint Optimizer**: Reverse engineering optimal rolling schedules to target specs.
 3. **Specification Check**: Compliance verification against international standards (ASTM, JIS, ASME, EN).
@@ -141,7 +142,8 @@ One-time setup:
 
 ```cmd
 modal token new
-modal deploy modal_app.py
+modal deploy cloud/modal_app.py
+modal deploy cloud/modal_jobs.py   # atlas and digital shadow (app hrcm-jobs)
 ```
 
 Then add the credentials to the deployment (Streamlit Cloud: Manage app > Settings > Secrets):

@@ -23,13 +23,13 @@ The platform is partitioned into two distinct steel rolling product routes:
    - **Active Dataset**: 20,298 coils extracted from `HRC\raw\STECKEL_MILL_REPORT.xlsx`
      (sanitised in place: 1,182 duplicate records removed → 19,116 usable rows, 7,515 cells repaired).
 
-Two surfaces sit on top of those pipelines:
+One surface sits on top of those pipelines:
 
-- **`app\`** is the operator-facing Streamlit application. It scores a schedule through the mill's own
-  feature module, checks it against the GRP specification workbook, inverts the model to propose
-  setpoints, and draws response surfaces. It never reimplements feature engineering.
-- **`push-to-GH\`** is the deployment mirror pushed to GitHub and Streamlit Community Cloud. It is
-  gitignored in this workspace and kept in step by `run_github_sync.bat`.
+- **`app\`** is the operator-facing Streamlit application (deployed from this repository's `main`
+  branch to Streamlit Community Cloud). It scores a schedule through the mill's own feature module,
+  checks it against the GRP specification workbook, inverts the model to propose setpoints, and draws
+  response surfaces. It never reimplements feature engineering. Its layout is mapped in
+  [`docs/STRUCTURE.md`](docs/STRUCTURE.md).
 
 
 ---
@@ -39,25 +39,32 @@ Two surfaces sit on top of those pipelines:
 Whenever modifying or extending this codebase, maintain these design constraints:
 
 1. **Root Directory Discipline**:
-   - The root holds the batch runners plus a fixed application tree: `app/`, `Plate/`, `HRC/`, `models/`,
-     `notebooks/`, `.streamlit/`, `graphify-out/`, `push-to-GH/`, and the top-level `AGENTS.md`,
-     `README.md`, `requirements.txt` and the deployment stub `modal_app.py`.
+   - The root holds a fixed tree: `app/`, `cloud/`, `scripts/`, `Plate/`, `HRC/`, `models/`, `docs/`,
+     `tests/`, `specification-list/`, `assets/`, `notebooks/`, `.streamlit/`, and the top-level
+     `AGENTS.md`, `CLAUDE.md`, `README.md`, `requirements.txt` and `pytest.ini`.
+   - `app/streamlit_app.py` (the entry file), `requirements.txt` and `.streamlit/` must stay where
+     they are: Streamlit Community Cloud deploys `main` from exactly those paths.
    - Do not drop loose Python scripts, temporary `.joblib` files, or CSVs in the root. Scratch work
      belongs in a subfolder or a temp directory.
 2. **Python Code Placement**:
-   - Plate Python scripts strictly reside in [`Plate\script\`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/Plate/script).
-   - HRC Python scripts strictly reside in [`HRC\script\`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/HRC/script).
+   - Plate Python scripts strictly reside in [`Plate\script\`](Plate/script) and HRC Python scripts in
+     [`HRC\script\`](HRC/script). Those feature modules are frozen and the shipped pickles import
+     `script.ml...` (see `docs/HANDOFF.md`, traps 3 and 7): do not move or rename them.
+   - App code lives in `app\core\` (calculation, no page code, never imports `views` or the entry
+     script) and `app\views\` (one module per tab). Offline builders are in `scripts\data\`,
+     Modal training scripts in `scripts\training\`, Modal deployments in `cloud\`.
 3. **No Excel COM**:
    - All Excel operations are 100% pure Python using `python-calamine` (Rust-based Excel parser, ~8-14s extraction for 24,000 rows) with fallback to `openpyxl`.
    - Never import `win32com.client`.
 4. **Cloud Compute Delegation (Modal Cloud)**:
    - Heavy training, hyperparameter optimization, and 100-iteration bootstrapping must **NEVER run on the local machine**.
-   - Cloud execution is handled via `python -m modal run <module>\script\ml\modal_runner.py` (spawning remote Debian containers with 4-8 vCPUs and up to 16 GB RAM).
+   - Cloud execution is handled via `python -m modal run <module>\script\ml\modal_runner.py` (spawning remote Debian containers with 4-8 vCPUs and up to 16 GB RAM). The extra Modal training scripts (`scripts\training\`) follow the same rule.
    - Local fallback is disabled to protect local CPU/RAM.
    - The **app's** heavy calculations (recipe search, Pareto frontier, robust CVaR study, batch
      scoring, capability study) take a second,
-     separate Modal path: `modal_app.py` deploys the app `hrcm-compute`, `app\remote_compute.py`
-     dispatches to it. Those calls are spent only from an explicit button press ("Calculate",
+     separate Modal path: `cloud\modal_app.py` deploys the app `hrcm-compute`, `app\core\remote_compute.py`
+     dispatches to it (`cloud\modal_jobs.py` deploys `hrcm-jobs` for the atlas and the shadow; keep both
+     app names, the deployed functions are looked up by them). Those calls are spent only from an explicit button press ("Calculate",
      "Calculate scores", "Calculate capability") — never on a rerun and never at boot — and they fall
      back to local compute whenever the package, the credentials or the deployed app is missing, so
      the public demo keeps working. Per-keystroke simulator predictions stay local.
@@ -65,18 +72,18 @@ Whenever modifying or extending this codebase, maintain these design constraints
    - Multiple plates or coils are cut from the same melt heat.
    - **Never use random k-fold or train_test_split**.
    - Always use `GroupShuffleSplit` on `Heat_ID` so all sister plates/coils from the same heat remain exclusively in Train or Validation.
-   - Known exception: the in-app refit (`app\streamlit_app.py`, `view_retrain`) falls back to a random row
+   - Known exception: the in-app refit (`app\views\retrain.py`, `view_retrain`) falls back to a random row
      split when the uploaded sheet carries 50 or fewer distinct `Heat_ID` values. Treat those R² figures
      as optimistic, and prefer a sheet with real heat identifiers.
 6. **Automatic Preflight Data Sync & Table Sanitising**:
-   - Batch files and Python runners verify the modification timestamp of raw Excel files (`raw\*.xlsx`) against cleaned CSVs (`csv\*.csv`).
+   - The ETL runners verify the modification timestamp of raw Excel files (`raw\*.xlsx`) against cleaned CSVs (`csv\*.csv`).
    - If raw Excel has changed, fast ETL automatically executes to refresh the CSV before cloud upload.
-   - `run_plate_etl.bat` and `run_hrc_etl.bat` end with `app\sanitise_training_tables.py`, which rewrites the CSV in place: decimal-shift typos are rescaled by 10/100/1000 when the result lands inside `PHYSICAL_BOUNDS` (otherwise blanked), exact duplicate rows are dropped, and every change is written to `<route>\reports\sanitise_log.csv` (kept out of this mirror — it carries batch identifiers). Training applies the same rule internally. Re-run `app\build_stats_bundle.py`, `app\build_trend_bundle.py` and `app\build_data_audit.py` after it — the last one regenerates the governance manifest (`models/data_audit.json`) that the Diagnostics tab reads.
-7. **Dual-Directory Workspace & GitHub Subfolder Isolation (`push-to-GH/`)**:
-   - The root workspace maintains local batch runners, raw campaign Excels, cleaned datasets, and Modal Cloud scripts.
-   - The `push-to-GH/` subfolder is the clean public mirror targeting `https://github.com/daniswaramp/hot-rolling-mechanical-models.git` and Streamlit Community Cloud.
-   - Subfolder isolation ensures zero credentials or proprietary campaign sheets leak to GitHub.
-   - Run `run_github_sync.bat` to sync artifacts and push cleanly from `push-to-GH/`.
+   - The `run_*_etl.bat` launchers of the author's workspace (they are not part of this repository) end with `scripts\data\sanitise_training_tables.py`, which rewrites the CSV in place: decimal-shift typos are rescaled by 10/100/1000 when the result lands inside `PHYSICAL_BOUNDS` (otherwise blanked), exact duplicate rows are dropped, and every change is written to `<route>\reports\sanitise_log.csv` (kept out of the repository — it carries batch identifiers). Training applies the same rule internally. Re-run `scripts\data\build_stats_bundle.py`, `scripts\data\build_trend_bundle.py` and `scripts\data\build_data_audit.py` after it — the last one regenerates the governance manifest (`models/data_audit.json`) that the Diagnostics tab reads.
+7. **Public Repository, Private Data**:
+   - This repository is what GitHub and Streamlit Community Cloud serve (`daniswaramp/hot-rolling-mechanical-models`, branch `main`).
+     The raw campaign Excels (`raw\`), the cleaned CSVs (`csv\`), `sanitise_log.csv` and any credentials stay out of it:
+     `.gitignore` covers `Plate/csv/`, `HRC/csv/`, `.env`, `.streamlit/secrets.toml` and `.modal.toml`.
+   - Never commit a credential. The Modal tokens live in Streamlit secrets or the environment only.
 8. **Target Outlier Invariant & Decimal Rescaling**:
    - In `Plate/script/ml/data_prep.py`, `prepare_target_dataset` validates all targets against `PHYSICAL_BOUNDS` and auto-rescales $100\times$ decimal typos ($41,205 \rightarrow 412.05\text{ MPa}$, $28,205 \rightarrow 282.05\text{ MPa}$).
 9. **Champion GBDT Default & Model Engine Toggle**:
@@ -86,19 +93,19 @@ Whenever modifying or extending this codebase, maintain these design constraints
      checkout. When they are missing the selector silently falls back to the joblib ensembles and the
      champion R² drops to a placeholder, so check `models/` before trusting an engine label.
 10. **House Limits Come From the Training Envelope**:
-   - `app\constraints.py` seeds the permitted entry, exit and cooling bands from
+   - `app\core\constraints.py` seeds the permitted entry, exit and cooling bands from
      `models/applicability_domain.json` (P01-P99), not from the mill hardware range.
    - A band may be widened past the trained envelope, but the UI must warn that predictions there are
      extrapolation. Never clamp silently. Entries in the domain file that are unusable (a laminar header
      range of 671-1469, coiling temperatures with a P01 of zero) fall back to the mill envelope and the
      row says which source it used.
-11. **No Raw Heats in the Public Mirror**:
-   - The cleaned CSVs stay out of `push-to-GH/`. The sidebar statistics read `models/training_stats.json`,
-     a compact summary regenerated by `app\build_stats_bundle.py` from both cleaned tables.
+11. **No Raw Heats in the Public Repository**:
+   - The cleaned CSVs are never committed. The sidebar statistics read `models/training_stats.json`,
+     a compact summary regenerated by `scripts\data\build_stats_bundle.py` from both cleaned tables.
    - Re-run that script whenever the cleaned CSVs change, and commit the refreshed bundle, or the deployed
      app shows stale figures.
 12. **Impact Compliance Coverage**:
-   - `spec_checker.py` evaluates Charpy at 0 °C, -20 °C and -40 °C only. The GRP workbook carries 18 impact
+   - `app\core\spec_checker.py` evaluates Charpy at 0 °C, -20 °C and -40 °C only. The GRP workbook carries 18 impact
      columns; 156 of its 1,494 rows state a limit in a column the checker does not read. Extend the
      `impact_map` table before claiming a specification is fully covered.
 
@@ -108,18 +115,28 @@ Whenever modifying or extending this codebase, maintain these design constraints
 
 ### 3.1 Application modules (`app\`)
 
+`app\streamlit_app.py` is a thin entry script: page config, sidebar, routing of the 14 tabs. Calculations
+live in `app\core\` (importable without a page, so tests and the Modal containers use them directly);
+each tab is one module in `app\views\`. `core` never imports `views` or the entry script.
+
 | Module | Responsibility |
 | --- | --- |
-| `streamlit_app.py` | Every view: simulator, specification check, inverse optimizer tab, response surface (1D slice / 2D contour / 3D surface), capability, batch upload, refit, diagnostics. Also the scoring layer (`score_frame`, `predict_champion`, `predict_selected_engine`). |
-| `model_loader.py` | Loads the per-target joblib bundles, reads the conformal and bootstrap reports, computes the physical indicators, and applies the plate normalising coupling. |
-| `spec_checker.py` | Reads `specification-list\SPECIFICATION LIST.xlsx`, matches a spec/grade/thickness tier, and evaluates gauge, chemistry and mechanical compliance. |
-| `optimizer.py` | Inverse setpoint solver. Sweeps a discretised schedule inside the permitted window, keeps candidates that clear the spec at the 95 % conformal bound, and ranks the survivors with one or more objectives. One form drives three calculations behind one "Calculate" button: **best recipe** (`run_recipe_search`/`select_recipe`), the **Pareto frontier** (`pareto_frontier`/`pareto_rows`/`nondominated_mask`, non-dominated over CE_IIW, cooling intensity and comfort) and **robust (CVaR)** (`robust_recipe`, a Monte-Carlo re-rank of the shortlist over the historical aiming noise). All three share `_scored_candidates`, so they rank the same grid. |
-| `remote_compute.py` | Dispatches the five heavy calculations (recipe search, Pareto frontier, robust CVaR, batch scoring, capability study) to the Modal app `hrcm-compute` when it is configured, and to this process otherwise. Imports `modal` lazily; every call returns `(result, source)` so the UI can caption where the numbers came from. Deployed by the root `modal_app.py`. |
-| `constraints.py` | Permitted temperature window (seeded from the trained P01-P99 envelope) plus the CE_IIW and P_cm caps. Shared by the optimizer and the surface. |
-| `training_stats.py` | Sidebar statistics. Reads the cleaned CSV when it is on disk and `models\training_stats.json` when it is not. |
-| `build_stats_bundle.py` | Regenerates that bundle from both cleaned tables. Run it after any ETL refresh. |
-| `explainer.py` | TreeSHAP attribution and the applicability-domain (P01-P99) monitor. |
-| `views\` | Superseded copies of the simulator and optimizer. Nothing imports them; do not extend them. |
+| `core\mill_config.py` | The per-mill input specification rows (`SPECS`), target labels/groups, `defaults`, `spec_map`. The single source of widget ranges. |
+| `core\scoring.py` | The scoring layer: `score_frame`, `predict_selected_engine`, `predict_champion`, feature frames, conformal half-widths, `boot_check`. Applies the normalising coupling in exactly one frame site and one dict site. |
+| `core\engines.py` | Loaders for the OLS/Ridge families, the NLR equations, the native boosted GBDT models and the Champion plan/importances. |
+| `core\model_loader.py` | Loads the per-target joblib bundles, reads the conformal and bootstrap reports, computes the physical indicators. |
+| `core\spec_checker.py` | Reads `specification-list\SPECIFICATION LIST.xlsx`, matches a spec/grade/thickness tier, and evaluates gauge, chemistry and mechanical compliance. |
+| `core\optimizer.py` | Inverse setpoint solver. Sweeps a discretised schedule inside the permitted window, keeps candidates that clear the spec at the 95 % conformal bound, and ranks the survivors with one or more objectives. One form drives three calculations behind one "Calculate" button: **best recipe** (`run_recipe_search`/`select_recipe`), the **Pareto frontier** (`pareto_frontier`/`pareto_rows`/`nondominated_mask`, non-dominated over CE_IIW, cooling intensity and comfort) and **robust (CVaR)** (`robust_recipe`, a Monte-Carlo re-rank of the shortlist over the historical aiming noise). All three share `_scored_candidates`, so they rank the same grid. The form and result cards are `views\optimizer.py`. |
+| `core\remote_compute.py` | Dispatches the five heavy calculations (recipe search, Pareto frontier, robust CVaR, batch scoring, capability study) to the Modal app `hrcm-compute` when it is configured, and to this process otherwise. Imports `modal` lazily; every call returns `(result, source)` so the UI can caption where the numbers came from. Deployed by `cloud\modal_app.py`. `core\remote_jobs.py` does the same for the atlas and shadow (`hrcm-jobs`, `cloud\modal_jobs.py`). |
+| `core\capability.py`, `core\response_surface.py`, `core\surface_deviations.py`, `core\feasibility.py` | Capability (Cp/Cpk) resampling, the response-surface helpers (slice scorer, OOD mask, header-sweep guardrail), deviation propagation and the ranged Monte-Carlo feasibility study. |
+| `core\pass_schedule.py`, `core\precipitation.py`, `core\normalizing_physics.py`, `core\physics.py` | Recrystallisation chain, precipitation/solubility, furnace-normalizing physics, and the single source of the formulas the derived-metrics card displays. |
+| `core\atlas.py`, `core\shadow.py` | What-if grid maths and measured-minus-predicted calibration maths. |
+| `core\constraints.py`, `core\grade_templates.py`, `core\training_stats.py`, `core\trend_stats.py`, `core\explainer.py` | Permitted window (P01-P99 envelope) plus CE/Pcm caps; grade templates; sidebar statistics (cleaned CSV when on disk, `models\training_stats.json` otherwise); TreeSHAP attribution and the applicability-domain monitor. |
+| `core\paths.py` | Every repository path, computed once. Modules do not build paths from `__file__` themselves. |
+| `views\*.py` | One module per tab (`simulator`, `spec_check`, `optimizer`, `surface`, `precipitation`, `capability` (+ `feasibility`), `batch`, `retrain`, `diagnostics`, `atlas`, `shadow`, `pass_schedule`, `normalizing`, `about`), plus `sidebar`, `theme` (palette and CSS) and `ui` (build stamp, section rules, header). |
+
+Offline builders (`scripts\data\build_*.py`, `sanitise_training_tables.py`, `parse_nlr.py`) regenerate the
+`models\*.json` bundles; run `build_stats_bundle.py` after any ETL refresh.
 
 The inverse optimizer exposes these objectives, filtered per route: minimum CE_IIW, minimum P_cm,
 minimum alloy cost, maximum safety margin, minimum TS overshoot, maximise finish temperature,
@@ -147,7 +164,7 @@ The Mermaid chart below visualizes the entire system topology, from raw Excel in
 
 ```mermaid
 flowchart TD
-    subgraph Root["Project Root (.bat Runners)"]
+    subgraph Root["Author workspace launchers (not in this repository)"]
         BAT_P_TRAIN["run_plate_train.bat"]
         BAT_P_TUNE["run_plate_tune.bat"]
         BAT_P_ETL["run_plate_etl.bat"]
@@ -224,12 +241,12 @@ flowchart TD
     CLOUD_EXEC ==> NB_OUT
 
     subgraph Operator_App["Streamlit App (app/)"]
-        APP_MAIN["streamlit_app.py<br>views + scoring layer"]
-        APP_FEAT["model_loader.py<br>mill feature module, joblib bundles"]
-        APP_SPEC["spec_checker.py<br>GRP specification workbook"]
-        APP_OPT["optimizer.py<br>inverse setpoints, objectives"]
-        APP_LIM["constraints.py<br>trained window + CE/Pcm caps"]
-        APP_STATS["training_stats.py<br>sidebar distributions"]
+        APP_MAIN["streamlit_app.py + views/<br>entry, sidebar, one module per tab"]
+        APP_FEAT["core/model_loader.py, core/scoring.py<br>mill feature module, joblib bundles, engines"]
+        APP_SPEC["core/spec_checker.py<br>GRP specification workbook"]
+        APP_OPT["core/optimizer.py<br>inverse setpoints, objectives"]
+        APP_LIM["core/constraints.py<br>trained window + CE/Pcm caps"]
+        APP_STATS["core/training_stats.py<br>sidebar distributions"]
     end
 
     subgraph App_Data["Artefacts the app reads"]
@@ -325,19 +342,17 @@ Each target property is evaluated against **six fitted model families**, then tw
 
 ## 7. Operational Run Guide (For Future Agents)
 
-### Running Pipelines via Batch Runners
-Trigger from command line or automated agent subprocess:
-```cmd
-:: Plate Pipeline
-run_plate_etl.bat     :: Force standalone extraction of Plate Excel to CSV
-run_plate_train.bat   :: Train baseline models on Modal Cloud
-run_plate_tune.bat    :: Hyperparameter tuning & 100-iter bootstrap on Modal Cloud
+### Running the app and the checks
 
-:: HRC Steckel Pipeline
-run_hrc_etl.bat       :: Force standalone extraction of Steckel Excel to CSV
-run_hrc_train.bat     :: Train baseline models on Modal Cloud
-run_hrc_tune.bat      :: Hyperparameter tuning & 100-iter bootstrap on Modal Cloud
+```cmd
+pip install -r requirements.txt
+streamlit run app/streamlit_app.py
+python -m pytest tests -q
+python scripts/dev/smoke_apptest.py     :: loads the app for both mills, prints tabs and exceptions
 ```
+
+The `run_plate_*.bat` / `run_hrc_*.bat` launchers (ETL, train, tune) belong to the author's local
+workspace and are not part of this repository; the equivalent direct commands are below.
 
 ### Running Directly via Python & Modal
 Ensure environment variables are set on Windows:
@@ -358,17 +373,9 @@ python -m modal run HRC\script\ml\modal_runner.py --action tune
 
 ## 8. Graphify Knowledge Graph & MCP Agent Traversal
 
-The complete structural AST and community graph of this codebase is maintained in **[`graphify-out\`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/graphify-out)**:
-- **Interactive Visual Graph**: [`graphify-out\graph.html`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/graphify-out/graph.html) (open in any browser to explore node connections).
-- **GraphRAG JSON Schema**: [`graphify-out\graph.json`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/graphify-out/graph.json) (369 nodes, 608 edges, 18 community clusters).
-- **Vector Graph Export**: [`graphify-out\graph.svg`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/graphify-out/graph.svg).
-- **Detailed Graph Report**: [`graphify-out\GRAPH_REPORT.md`](file:///C:/16.%20NOTEBOOK%20AND%20ANALYSIS/YS%20TS%20EL%20Train%20and%20Modelling/graphify-out/GRAPH_REPORT.md).
-
-Scope of the current graph: `app\` plus the `Plate\` and `HRC\` scripts. `push-to-GH\` is excluded, because it
-is a mirror of the same files and would double every node. The app half is AST-only, so it carries symbols and
-calls but no rationale nodes; add those with `/graphify app --mode deep` if the commentary matters.
-
-Regenerate after code changes with the AST path (no LLM, no cost):
+An optional structural graph of this codebase can be generated locally into `graphify-out\` (not tracked
+in this repository). Scope: `app\` plus the `Plate\` and `HRC\` scripts. Regenerate it with the AST path
+(no LLM, no cost):
 
 ```bash
 python -c "from pathlib import Path; from graphify.extract import extract; \
@@ -377,11 +384,10 @@ json.dump(r, open('graphify-out/.graphify_ast.json','w'))"
 ```
 
 Then merge the new nodes into `.graphify_extract.json` and rebuild `graph.json`, `graph.html`, `graph.svg` and
-`GRAPH_REPORT.md` from it.
+`GRAPH_REPORT.md` from it. Any agent can query the result live over the Model Context Protocol:
 
-### Live MCP Server for Other Agents
-Any LLM or external agent can query this knowledge graph live via the standard Model Context Protocol (MCP):
 ```bash
 python -m graphify.serve graphify-out/graph.json
 ```
+
 Exposed tools include `query_graph`, `get_node`, `get_neighbors`, `get_community`, `god_nodes`, `graph_stats`, and `shortest_path`.
