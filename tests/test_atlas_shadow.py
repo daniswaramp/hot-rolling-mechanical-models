@@ -413,6 +413,14 @@ def test_atlas_build_falls_back_to_local(no_credentials):
 
 
 @NEEDS_MODELS
+def test_atlas_derives_post_laminar_at_every_node():
+    """The atlas sweeps headers, so the sidebar's single post-laminar value must not leak in."""
+    cool, hot = (remote_jobs.atlas_frame("Plate", {**defaults("Plate"), "ACC_Temp_Post_Laminar": t},
+                                         atlas.AXES["Plate"], [2, 2, 2, 2]) for t in (500.0, 800.0))
+    pd.testing.assert_frame_equal(cool, hot)
+
+
+@NEEDS_MODELS
 def test_shadow_update_falls_back_to_local(no_credentials):
     """A 3-row sheet: no credentials means local compute, and the dict is the calibration."""
     mill = "HRC"

@@ -202,7 +202,8 @@ def atlas_frame(mill, raw, axes, grid_sizes, engine=DEFAULT_ENGINE):
 
     Every row is a complete pass through the mill's own feature engineering
     (``core.scoring.score_frame``), never a proxy. The rest of the schedule is held at the
-    values in ``raw``; only the named axes move. Column order is axis order, so a reader can
+    values in ``raw``; only the named axes move, plus the post-laminar
+    temperature that follows from them. Column order is axis order, so a reader can
     rebuild the N-dimensional cube from the frame without guessing.
     """
     import itertools  # noqa: PLC0415
@@ -217,6 +218,12 @@ def atlas_frame(mill, raw, axes, grid_sizes, engine=DEFAULT_ENGINE):
     frame = pd.DataFrame([dict(raw) for _ in combinations])
     for position, key in enumerate(keys):
         frame[key] = [combination[position] for combination in combinations]
+    if "ACC_Laminar_Header" in keys:
+        from core import physics  # noqa: PLC0415
+        # every node gets its own post-laminar temperature, not the sidebar's single value
+        frame["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
+            frame["FM_Finish_Temp"], frame["ACC_Laminar_Header"], frame["Plate_T_mm"],
+            width=frame.get("Plate_W_mm"), speed=frame.get(physics.LAMINAR_SPEED_KEY))
     scored = scoring.score_frame(mill, frame, engine=engine)
     out = frame[keys].copy()
     for target in TARGET_LABEL[mill]:
