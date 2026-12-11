@@ -68,10 +68,9 @@ def check_applicability_domain(mill: str, raw_inputs: dict) -> tuple[list[dict],
     Checks whether the input schedule extrapolates outside historical 98% mill envelope (P01 - P99).
     Also checks metallurgy domain constraints (e.g. SA 516 Gr 70 boiler domain for Normalized Plate).
 
-    Plate TB_Thickness_mm caveat: the training stats bundle (models/training_stats.json) ships
-    quartiles, not percentiles, so this envelope uses the historical min/max (15.7 - 80 mm) in
-    place of P01/P99. The extrapolation warning therefore fires outside the full historical
-    range, not outside a P01-P99 band.
+    The envelope is rebuilt from the campaign tables by build_applicability_domain.py. Plate carries
+    both TB_Thickness_mm and TB_Ratio: thick plate legitimately runs a 100+ mm transfer bar, so only
+    the ratio can tell that the same bar is unusual for a thin plate.
     """
     domain = get_applicability_domain().get(mill, {})
     eff = _effective_domain_inputs(mill, raw_inputs)
@@ -220,28 +219,29 @@ def compute_tree_shap_attribution(mill: str, target_key: str, X_row: pd.DataFram
     Prediction = Base_Value + Sum(SHAP_values)
 
     Pass the family the active engine actually scored with (engines.champion_plan); when it
-    is omitted the lowest-RMSE family is used, which is a different definition of "champion" than
-    the app's highest-R2 pick and can describe a different model than the number on screen.
+    is omitted the same champion rule is applied here (highest grouped-CV R2 when every family
+    carries it, else highest holdout R2, ties in cat, xgb, lgbm order).
     """
     metrics = get_boosted_metrics()
 
     # Identify champion family
     best_fam = None
-    best_rmse = 999999.0
     best_feats = None
-    for fam in ["xgb", "lgbm", "cat"]:
-        k = f"{mill}|{target_key}|{fam}"
-        if k not in metrics:
-            continue
-        if family is not None:
-            if fam == family:
-                best_fam, best_feats = fam, metrics[k].get("features", [])
-                break
-            continue
-        if metrics[k]["rmse"] < best_rmse:
-            best_rmse = metrics[k]["rmse"]
-            best_fam = fam
-            best_feats = metrics[k].get("features", [])
+    if family is None:
+        present = [f for f in ("cat", "xgb", "lgbm") if f"{mill}|{target_key}|{f}" in metrics]
+        use_cv = bool(present) and all(metrics[f"{mill}|{target_key}|{f}"].get("cv_r2") is not None
+                                       for f in present)
+        key = "cv_r2" if use_cv else "r2"
+        best_score = -999.0
+        for fam in present:
+            score = round(float(metrics[f"{mill}|{target_key}|{fam}"].get(key, -999.0)), 4)
+            if score > best_score:
+                best_score, best_fam = score, fam
+                best_feats = metrics[f"{mill}|{target_key}|{fam}"].get("features", [])
+    else:
+        k = f"{mill}|{target_key}|{family}"
+        if k in metrics:
+            best_fam, best_feats = family, metrics[k].get("features", [])
 
     if not best_fam or not best_feats:
         return {}

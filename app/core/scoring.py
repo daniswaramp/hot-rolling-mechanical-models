@@ -13,6 +13,7 @@ import streamlit as st
 from core import engines
 from core import model_loader as ml
 from core import paths
+from core import physics
 from core.mill_config import TARGET_LABEL, defaults
 
 
@@ -104,6 +105,7 @@ def _finite_float(val):
 def prepared(raw, mill):
     """The cleaned sheet already carries TB_Ratio, drafting and ACC header count; derive them here."""
     out = dict(raw)
+    out.pop(physics.LAMINAR_SPEED_KEY, None)  # input to post_laminar_temp only, never a feature
     if mill == "Plate":
         plate_t = max(float(out.get("Plate_T_mm", 16.0)), 1.0)
         tb_ratio = _finite_float(out.get("TB_Ratio"))
@@ -134,6 +136,7 @@ def prepared(raw, mill):
 
 def prepare_frame(mill, frame):
     frame = frame.copy()
+    frame = frame.drop(columns=[physics.LAMINAR_SPEED_KEY], errors="ignore")  # not a feature
     if mill == "Plate":
         if "Plate_T_mm" not in frame.columns:
             frame["Plate_T_mm"] = 16.0

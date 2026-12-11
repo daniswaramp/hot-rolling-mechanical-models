@@ -7,7 +7,7 @@ vectorized call to ``scoring.score_frame``.
 Supports both Heavy Plate (``Plate``) and Steckel Coil (``HRC``) routes cleanly:
 - Plate: ``TB_Thickness_mm = TB_Ratio * Plate_T_mm`` per sample, integer-uniform
   ``ACC_Laminar_Header`` counts, and physically coupled ``ACC_Temp_Post_Laminar``
-  via ``physics.post_laminar_temp(FRT, headers, plate_t)``.
+  via ``physics.post_laminar_temp(FRT, headers, plate_t, width, speed)``.
 - HRC: ``TB_Thick_mm = TB_Ratio * Coil_T_mm`` per sample and symmetric coiling
   coupling ``Temp_CT_Bot_C = Temp_CT_Top_C`` when bottom CT is not separately ranged.
 
@@ -258,7 +258,12 @@ def run_ranged_feasibility(
         frame["ACC_Active"] = (headers > 0).astype(float)
         if couple_post:
             frt = np.asarray(frame["FM_Finish_Temp"], dtype=float)
-            frame["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(frt, headers, plate_t)
+            width = (np.asarray(frame["Plate_W_mm"], dtype=float)
+                     if "Plate_W_mm" in frame.columns else None)
+            speed = (np.asarray(frame[physics.LAMINAR_SPEED_KEY], dtype=float)
+                     if physics.LAMINAR_SPEED_KEY in frame.columns else None)  # None -> gauge standard
+            frame["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
+                frt, headers, plate_t, width=width, speed=speed)
     else:
         coil_t = np.asarray(frame["Coil_T_mm"], dtype=float)
         tb_ratio = np.asarray(frame["TB_Ratio"], dtype=float)

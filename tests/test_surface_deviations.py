@@ -30,7 +30,7 @@ def _sample_raw(mill, with_tb_ratio=True):
     if mill == "Plate":
         raw["Rolling_Type"] = "AR"
         raw["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
-            raw["FM_Finish_Temp"], raw["ACC_Laminar_Header"], raw["Plate_T_mm"]
+            raw["FM_Finish_Temp"], raw["ACC_Laminar_Header"], raw["Plate_T_mm"], width=raw["Plate_W_mm"]
         )
         if with_tb_ratio:
             raw["TB_Ratio"] = 2.56
@@ -114,7 +114,8 @@ def test_perturbed_frame_clips_rounds_and_propagates_tb_ratio_and_post_laminar()
     assert np.allclose(frame_p["ACC_Headers_n"], hdrs)
     assert np.allclose(
         frame_p["ACC_Temp_Post_Laminar"],
-        physics.post_laminar_temp(frame_p["FM_Finish_Temp"], hdrs, frame_p["Plate_T_mm"]),
+        physics.post_laminar_temp(frame_p["FM_Finish_Temp"], hdrs, frame_p["Plate_T_mm"],
+                                  width=frame_p["Plate_W_mm"]),
     )
 
     # HRC: TB_Ratio -> TB_Thick_mm even when raw only started with TB_Thick_mm

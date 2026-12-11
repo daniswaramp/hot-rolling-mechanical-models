@@ -2,7 +2,7 @@
 
 Runs strictly on Modal Cloud (never locally):
 
-    python -m modal run scripts/tune_normalizing_modal.py
+    python -m modal run scripts/training/tune_normalizing_modal.py
 
 Workflow executed remotely inside Modal:
 1. Build a 1,800-schedule stratified benchmark spanning ALL shipped grades in
@@ -48,6 +48,10 @@ IMAGE_IGNORE = [
     ".devcontainer", ".devcontainer/**",
     ".github", ".github/**",
     ".commandcode", ".commandcode/**",
+    # training data and the web app never belong in a compute image (the repo is public)
+    "Data Training", "Data Training/**",
+    "**/csv", "**/csv/**",
+    "web", "web/**",
 ]
 
 app = modal.App("hrcm-normalizing-tune")
@@ -191,7 +195,8 @@ def _build_benchmark_frame(templates: dict, n_schedules: int = 1800, seed: int =
             entry_lo = max(920.0, frt + 40.0)
             entry_t = float(rng.uniform(entry_lo, 1060.0))
             headers = float(acc_choices[(schedule_idx + k) % len(acc_choices)])
-            t_post = float(np.clip(ph.post_laminar_temp(frt, headers, plate_t), 400.0, frt))
+            t_post = float(np.clip(ph.post_laminar_temp(frt, headers, plate_t, width=plate_w),
+                                   400.0, frt))
 
             row.update({
                 "Slab_T_mm": round(slab_t, 2),
@@ -422,12 +427,15 @@ def _build_per_grade_summary(df, ce_arr, phys_preds, is_heldout):
 
 
 def _audit_plant_data(tuned_calib: dict, t_soak_ref_c: float, soak_min_per_mm_ref: float):
-    """Read-only check against /data/plate_rolling_2026_cleaned.csv if mounted with AN rows."""
+    """Read-only check against the cleaned plate table on the data volume, if it has AN rows."""
     import numpy as np
     import pandas as pd
     from core import normalizing_physics as np_phys
 
-    csv_path = "/data/plate_rolling_2026_cleaned.csv"
+    # the 2026-12 campaign table first; the older table stays on the volume as the fallback
+    csv_path = next((p for p in ("/data/campaign_2026_12/plate_rolling_2026_cleaned.csv",
+                                 "/data/plate_rolling_2026_cleaned.csv") if os.path.exists(p)),
+                    "/data/campaign_2026_12/plate_rolling_2026_cleaned.csv")
     if not os.path.exists(csv_path):
         return {
             "available": False,

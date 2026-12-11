@@ -18,11 +18,11 @@ The data platform integrates two distinct industrial production lines:
 
 | Dataset Dimension | Heavy Plate Mill (`Plate/`) | Steckel Hot Strip Mill (`HRC/`) |
 | :--- | :--- | :--- |
-| **Source Log File** | `PLATE SEQUENTIAL ROLLING RESULT - 2026.xlsx` | `STECKEL_MILL_REPORT.xlsx` |
-| **Total Ingested Records** | **23,845 plates** | **20,298 coils** |
-| **Usable After Sanitising** | 23,845 plates (534 cells repaired, 0 duplicate rows) | **19,116 coils** (1,182 duplicate records removed, 7,515 cells repaired) |
+| **Source Log File** | `Data Training/01. PLATE DATA ROLLING.xlsx` (sheet `2026`) | `Data Training/02. COIL DATA ROLLING.xlsx` (sheet `Process Report`) |
+| **Total Ingested Records** | **27,613 plates** | **20,611 coils** |
+| **Usable After Sanitising** | 27,568 plates (4 duplicates and 41 tested rows with no chemistry dropped; 71 cells rescaled, 508 blanked) | **19,106 coils** (1,182 duplicates and 323 tested rows with no chemistry dropped; 24 cells rescaled, 7,499 blanked) |
 | **Raw Column Count** | 84 process & test variables | 35 process & test variables |
-| **Unique Melts (Ladle Heats)** | 1,860 heats (current cleaned tables; 1,765 recorded at training time) | 6,148 heats (current cleaned tables; 4,595 recorded at training time) |
+| **Unique Melts (Ladle Heats)** | 2,015 heats (1,897 with a usable yield value) | 5,331 heats after Heat_ID normalisation (3,942 with a usable yield value) |
 | **Gauge Range** | $6.0\text{ mm} - 205.0\text{ mm}$ (99% $\le 70.0\text{ mm}$) | $2.5\text{ mm} - 16.0\text{ mm}$ |
 | **Width Range** | $1,240\text{ mm} - 3,160\text{ mm}$ | $900\text{ mm} - 1,880\text{ mm}$ |
 | **Primary Steel Grades** | SS400, ASTM A 36, SM490B, ASME SA 516 Gr 70 | SPHC, SS400, SM490A, ASTM A 1011 |
@@ -43,6 +43,7 @@ Each record captures the complete lifecycle of a slab from liquid metallurgy to 
 3. **Thermomechanical Processing (TMCP)**:
    - Finishing mill entry temperature, Finish Rolling Temperature ($FRT$ or $FT$).
    - Heavy Plate Accelerated Cooling Header count ($N_{headers}$), laminar flow activation, and Post-Laminar water exit temperature ($T_{post}$).
+   - Optional `ACC_Laminar_Speed` (workbook column "Laminar Rot Speed", unit not stated in the workbook, filled on about 500 plates). The ETL extracts it when present; it is used only by the post-laminar temperature estimate and is not a model feature.
    - Steckel Runout Table (ROT) top and bottom coiling spray temperatures ($CT_{top}, CT_{bot}$), rolling speed.
 4. **Mechanical Testing Targets (Universal Testing Machine - UTM & Charpy Pendulum)**:
    - `YS_BN_MPa`: Upper/Lower Yield Strength (As-Rolled / TMCP before normalizing).
@@ -59,7 +60,7 @@ Each record captures the complete lifecycle of a slab from liquid metallurgy to 
 Raw manufacturing logs contain known human data-entry artifacts and instrumentation noise. Automated ETL applies deterministic physical cleaning rules:
 
 1. **Fast Pure-Python Extraction**:
-   - Ingested via `python-calamine` (Rust-based Excel engine), parsing 24,000+ rows in ~8-12 seconds without COM overhead.
+   - `python scripts/data/ingest_training_workbooks.py` checks the sheet layout of both workbooks, runs the ETL with `python-calamine` (Rust-based Excel engine), sanitises and writes `Plate/csv/plate_rolling_2026_cleaned.csv` and `HRC/csv/steckel_mill_cleaned.csv`. It is idempotent and prints aggregate counts only. The workbooks, the cleaned CSVs and the ingest logs are git-ignored.
 2. **Decimal Point Omission Typo Auto-Correction**:
    - Typo detection: Manual operators occasionally omit decimal points during manual entry (e.g. typing `41205` instead of `412.05 MPa`).
    - Automatically detected and rescaled: if $val > \text{bound}_{max}$ and $val / 100 \in [\text{bound}_{min}, \text{bound}_{max}]$, value is safely divided by 100.
@@ -70,13 +71,15 @@ Raw manufacturing logs contain known human data-entry artifacts and instrumentat
    - Enforces $YS < TS$ consistency; records with impossible strength inversions ($YS \ge TS$) are flagged and nullified.
    - Enforces $Coil\_T < TB\_Thick$ (positive reduction drafting).
 5. **Audit Logging**:
-   - All modified, rescaled, or nullified cells are exported to `Plate/reports/cleaning_log.csv` and `HRC/reports/hrc_cleaning_log.csv`.
+   - All modified, rescaled, filled or nullified cells of the 2026-12 ingest are written to `Data Training/ingest_logs/` (git-ignored: the logs carry batch identifiers). `Plate/reports/cleaning_log.csv`, `Plate/reports/validation_predictions.csv`, `HRC/reports/hrc_cleaning_log.csv` and `HRC/reports/hrc_validation_predictions.csv` are the 2026-10 campaign's files and were not regenerated; the Diagnostics parity plot and the per-route notebooks still read the two validation files, so they show the older holdout.
+6. **Chemistry from the same heat**:
+   - A coil or plate with missing chemistry takes it from another row of the same melt when one exists (1,155 Plate cells, 89,104 HRC cells); rows with none are dropped if they were tested.
 
 ---
 
 ## 5. Melt-Grouped Data Splitting (Zero Leakage)
 
-- **Grouping Key**: `Heat_ID` (Ladle Melt Identification).
+- **Grouping Key**: `Heat_ID` (Ladle Melt Identification), normalised so one melt written two ways is one group. The old HRC split had 182 melts on both sides after normalising; the shipped HRC scores were not materially optimistic.
 - **Mechanism**: `GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)`.
 - **Integrity Assertion**:
   ```python
@@ -85,8 +88,17 @@ Raw manufacturing logs contain known human data-entry artifacts and instrumentat
   assert len(train_heats.intersection(val_heats)) == 0
   ```
 - **Validation Scale**:
-  - Heavy Plate: 1,632 held-out validation plates from 353 independent heats.
-  - Steckel Mill: 2,221 held-out validation coils from 919 independent heats.
+  - Heavy Plate: 1,769 held-out validation plates from 380 independent heats (yield target; the smaller targets hold out 15 to 91 heats, normalised tensile 30, Charpy at -40 C 15).
+  - Steckel Mill: 2,072 held-out validation coils from 789 independent heats.
+- **Grouped CV**: every target also carries a 5-fold grouped cross-validation score over all usable rows (`cv_r2` in `models/boosted_out/boosted_metrics.json`); the champion family is chosen on it, because the holdout of the small targets is noise.
+
+### Known weaknesses of the data
+
+- Charpy at -40 C: 209 usable rows from 72 melts.
+- After-normalising tensile properties: 150 melts, about 760 rows.
+- Recent coils often lack chemistry; 323 tested coils with none were dropped.
+- Coil bottom coiling temperature has many gaps (the model leans on the top reading); 1,104 coils lack a coiling temperature altogether and were kept in training with the gap left open.
+- `ACC_Laminar_Header` is still a text column (`2H`, `H4`) with about 90 swapped-in temperatures, so the applicability envelope does not monitor it.
 
 ---
 

@@ -26,7 +26,8 @@ def _plate_default_schedule():
     values = {row[1]: row[6] for row in mill_config.PLATE_SPEC}
     values["Rolling_Type"] = "AR"
     values["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
-        values["FM_Finish_Temp"], values["ACC_Laminar_Header"], values["Plate_T_mm"])
+        values["FM_Finish_Temp"], values["ACC_Laminar_Header"], values["Plate_T_mm"],
+        width=values["Plate_W_mm"])
     return values
 
 

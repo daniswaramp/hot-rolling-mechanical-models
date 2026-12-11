@@ -902,8 +902,9 @@ def _schedule_grid(mill, raw, thickness, chemistries, entry_range, finish_range,
                             row["ACC_Laminar_Header"] = float(hdr)
                             row["ACC_Headers_n"] = float(hdr)
                             row["ACC_Active"] = 1.0 if hdr > 0 else 0.0
-                            row["ACC_Temp_Post_Laminar"] = float(
-                                ph.post_laminar_temp(finish, hdr, thickness))
+                            row["ACC_Temp_Post_Laminar"] = float(ph.post_laminar_temp(
+                                finish, hdr, thickness, width=base.get("Plate_W_mm"),
+                                speed=base.get(ph.LAMINAR_SPEED_KEY)))
                         else:
                             row["Coil_T_mm"] = float(thickness)
                             row["Temp_Transfer_Bar_C"] = entry
@@ -1672,7 +1673,12 @@ def _perturbation_draws(mill, pool, thickness, n_samples, seed, cooling, headers
         frame["ACC_Laminar_Header"] = headers
         frame["ACC_Active"] = (headers > 0).astype(float)
         frame["Plate_T_mm"] = gauge
-        frame["ACC_Temp_Post_Laminar"] = ph.post_laminar_temp(finish, headers, gauge)
+        width = (pd.to_numeric(frame["Plate_W_mm"], errors="coerce").to_numpy(dtype=float)
+                 if "Plate_W_mm" in frame.columns else None)
+        speed = (pd.to_numeric(frame[ph.LAMINAR_SPEED_KEY], errors="coerce").to_numpy(dtype=float)
+                 if ph.LAMINAR_SPEED_KEY in frame.columns else None)  # None -> gauge standard
+        frame["ACC_Temp_Post_Laminar"] = ph.post_laminar_temp(
+            finish, headers, gauge, width=width, speed=speed)
         noise.append(f"headers ±1 inside {int(min(allowed))}–{int(max(allowed))}"
                      + (" (air: no headers)" if str(cooling) == "air" else ""))
     else:

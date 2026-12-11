@@ -73,6 +73,10 @@ IMAGE_IGNORE = [
     ".devcontainer", ".devcontainer/**",
     ".github", ".github/**",
     ".commandcode", ".commandcode/**",
+    # training data and the web app never belong in a compute image (the repo is public)
+    "Data Training", "Data Training/**",
+    "**/csv", "**/csv/**",
+    "web", "web/**",
 ]
 
 app = modal.App("hrcm-jobs")

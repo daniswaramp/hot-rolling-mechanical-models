@@ -19,7 +19,8 @@ streamlit run app/streamlit_app.py
 Startup is instant (<1 second) thanks to native Champion GBDT models (`models/boosted_out/`). Nothing reads the
 campaign sheets at runtime, so the app runs on a fresh clone with no data.
 
-Sheets live in `Plate/csv/` and `HRC/csv/` (git-ignored). The specification workbook is published in
+Sheets live in `Plate/csv/` and `HRC/csv/` (git-ignored); they are written by
+`python scripts/data/ingest_training_workbooks.py` from the two workbooks in `Data Training/` (also git-ignored). The specification workbook is published in
 `specification-list/` on purpose: the Specification check tab reads it at runtime, so removing it
 would break that tab on Streamlit Cloud. Only the raw campaign heats stay private.
 
@@ -35,6 +36,13 @@ so far.
 - Melt-grouped split. Costs two to three points of R2 against a row split and it is the only number
   worth quoting.
 - Nine model families per target, chosen by leaderboard.
+- **Champion = highest grouped-CV R2** (`cv_r2` in `boosted_metrics.json`, 4 decimals, ties in cat, xgb,
+  lgbm order), else holdout R2 when a family has no `cv_r2`. The small-n holdouts (15 to 35 melts) are noise:
+  the old rule picked XGBoost for Charpy at -40 C on a holdout R2 of -0.011. `engines.champion_plan` keeps
+  returning holdout `r2`/`rmse` and adds `cv_r2`; `tests/test_conformal.py` checks the `Champion_Family`
+  column of each `conformal_intervals.csv` against it. Shipped scores before 2026-12 were selection-biased.
+- Conformal half-widths of the 2026-12 release come from the champion's grouped out-of-fold residuals over all
+  usable rows (not from the holdout alone).
 - Default to **Champion GBDT**: Native CatBoost (`.cbm`), XGBoost (`.ubj`), and LightGBM (`.txt`)
   models in `models/boosted_out/` provide faster execution, eliminate unpickling version warnings,
   and match/beat stacked meta-learners on holdout metrics.
@@ -48,12 +56,30 @@ so far.
 - Specification workbook published in `specification-list/` (see above: the app reads it at runtime).
 - `app/core/physics.py` is the single source for the formulas the derived-metrics card displays. The
   feature modules are frozen and intentionally differ from it in places (see trap 7).
+- Post-laminar temperature is the fitted formula in `app/core/physics.py` (`post_laminar_temp(frt, headers, plate_t, width, speed)`), replacing `FRT - 176 H / T`: grouped-CV MAE 17.5 C on 17,182 plates (80 % within 27 C, 95 % within 50 C) against 87 C too hot for the old rule. The fit script is `scripts/training/fit_laminar_modal.py` (Streamlit repository, Modal only). Laminar speed is an optional Plate input to that formula only (default: gauge standard 120/90/60); it is never a model feature. It was logged on ~500 plates and tracks thickness, so its effect is a conservative lower bound. A typical Tpost error moves YS/TS by 1-4 MPa. H = 0 (air cooling) returns FRT, as the training sheet stores it.
 - Normalizing coupling is applied in exactly one dict site (`scoring.predict_selected_engine`) and one
   frame site (`score_frame`, both in `app/core/scoring.py`); the loader's `predict_single_sample` no longer couples, it only
   clamps a finite prediction.
 - The OOD envelope in `models/applicability_domain.json` was computed from the raw logged columns.
   Rebuild it from the cleaned tables with `python scripts/data/build_applicability_domain.py` where the
   campaign sheets live; its `_caveats` block lists what is dropped and why.
+
+## Retraining (2026-12 state)
+
+Campaign data: the plate and coil workbooks in `Data Training/` -> ingest script -> `Plate/csv/`, `HRC/csv/` ->
+upload to the `grp-plate-data` volume under `/campaign_2026_12/` (the old tables stay at the volume root).
+Training is Modal only: `python -m modal run scripts/training/retrain_modal.py --stage experiment|repeatcv|final|sweep`
+(`--keep-incomplete HRC,Plate` keeps rows with missing process inputs; a drop test found no CV gain from
+excluding them). The final stage writes a candidate tree; copy `models/`, `Plate/{models,reports}` and
+`HRC/{models,reports}` from it, then rebuild `training_stats`, `trend_stats`, `applicability_domain`, `data_audit`
+and re-run `scripts/training/tune_normalizing_modal.py`. Modal images that mount the repo ignore `Data Training`,
+`**/csv` and `web` (`IMAGE_IGNORE`).
+
+Current counts: Plate 27,568 usable plates / 2,015 melts, coil 19,106 coils / 5,331 melts. Weak spots: Charpy
+at -40 C (209 rows, 72 melts, CV R2 0.34, holdout -0.06), after-normalising properties (150 melts), recent coils
+without chemistry (323 tested coils dropped), coil bottom coiling-temperature gaps.
+`Plate/reports/validation_predictions.csv` and `HRC/reports/hrc_validation_predictions.csv`, which the
+Diagnostics parity plot reads, are still the 2026-10 holdout files.
 
 ## Traps
 

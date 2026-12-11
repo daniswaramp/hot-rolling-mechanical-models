@@ -39,7 +39,7 @@ TABLES = {
 
 # the raw input columns the app exposes, per mill (mirrors core.mill_config.SPECS minus Rolling_Type)
 COLUMNS = {
-    "Plate": ["Plate_T_mm", "Plate_W_mm", "Slab_T_mm", "TB_Thickness_mm",
+    "Plate": ["Plate_T_mm", "Plate_W_mm", "Slab_T_mm", "TB_Thickness_mm", "TB_Ratio",
               "FM_Temp_Before_Rolling", "FM_Finish_Temp", "FM_Last_Pass_Drafting",
               "ACC_Laminar_Header", "ACC_Temp_Post_Laminar",
               "Chem_C", "Chem_Mn", "Chem_Si", "Chem_P", "Chem_S", "Chem_Al", "Chem_Nb",
@@ -48,6 +48,16 @@ COLUMNS = {
             "Temp_Transfer_Bar_C", "Temp_FT_Avg_C", "Temp_CT_Top_C", "Temp_CT_Bot_C",
             "Chem_C", "Chem_Mn", "Chem_Si", "Chem_P", "Chem_S", "Chem_Al", "Chem_Nb",
             "Chem_V", "Chem_Ti", "Chem_Cu", "Chem_Ni", "Chem_Cr", "Chem_Mo", "Chem_N", "Chem_B"],
+}
+
+# carried verbatim into every rebuild: a policy statement, not something the tables can show
+NORMALIZING_DOMAIN = {
+    "Plate": {
+        "min_CE_for_normalizing": 0.38,
+        "description": "Furnace Normalizing in heavy plate mill practice is strictly applied to pressure vessel "
+                       "and boiler steels (e.g., SA 516 Gr 70, CE >= 0.38). Commodity mild steels (SS400/A36, "
+                       "CE ~ 0.25-0.35) are delivered As-Rolled / TMCP.",
+    }
 }
 
 # a count, not a temperature: the mill never runs more headers than this
@@ -108,6 +118,7 @@ def main():
         "registry_version": "3.0",
         "updated_at": pd.Timestamp.utcnow().isoformat(),
         **domain,
+        "Normalizing_Domain": NORMALIZING_DOMAIN,
         "_caveats": {
             "note": "Rebuilt from the cleaned training tables with PHYSICAL_BOUNDS applied, "
                     "by scripts/data/build_applicability_domain.py.",

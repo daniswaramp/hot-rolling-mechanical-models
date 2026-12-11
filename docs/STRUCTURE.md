@@ -34,10 +34,14 @@ app/                       the Streamlit app (Streamlit Cloud entry: app/streaml
     normalizing.py about.py
 cloud/                     Modal deployment (does not run at import): modal_app.py, modal_jobs.py
 scripts/
-  data/                    offline builders for models/*.json bundles, table sanitiser, NLR parser
-  training/                Modal training / ablation / fitting scripts (never run locally)
+  data/                    ingest_training_workbooks.py (the two campaign workbooks -> cleaned CSVs), table
+                           sanitiser, offline builders for models/*.json bundles, NLR parser
+  training/                Modal training / ablation / fitting scripts (never run locally); retrain_modal.py
+                           is the 2026-12 retrain (experiment, repeatcv, final, sweep stages)
   dev/smoke_apptest.py     AppTest smoke check: loads the app for both mills, lists the tabs
-Plate/  HRC/               per-mill pipelines: script/ (ETL + ml/), models/, reports/, notebooks/
+Plate/  HRC/               per-mill pipelines: script/ (ETL + ml/), models/, reports/, notebooks/;
+                           csv/ holds the cleaned tables (git-ignored)
+Data Training/             the two campaign workbooks and the ingest logs (git-ignored, never committed)
 models/                    served artifacts (boosted_out/, *.json); never delete
 specification-list/        the GRP specification workbook the Specification check tab reads
 tests/                     pytest suite (pytest.ini sets the import path)
@@ -66,5 +70,8 @@ python -m pytest tests -q
 python scripts/dev/smoke_apptest.py            :: loads the app for both mills, prints tabs and errors
 modal deploy cloud/modal_app.py                :: app hrcm-compute (recipe, Pareto, robust, batch, capability)
 modal deploy cloud/modal_jobs.py               :: app hrcm-jobs (atlas, shadow)
-python scripts/data/build_stats_bundle.py      :: after any ETL refresh (needs the cleaned CSVs)
+python scripts/data/ingest_training_workbooks.py :: workbooks in Data Training/ -> Plate/csv, HRC/csv
+python scripts/data/build_stats_bundle.py      :: after any ETL refresh (needs the cleaned CSVs); then build_trend_bundle,
+                                               :: build_applicability_domain, build_data_audit
+python -m modal run scripts/training/retrain_modal.py --stage final --keep-incomplete HRC,Plate
 ```

@@ -1,5 +1,5 @@
 Target [YS_BN] (Yield Strength (Before Normalizing)):
-  Stress = 96.51 + 300.00*(t^-0.5) + 2.732*(sigma_ss) + 0.00*(CE^2.00) + 0.72*(CoolingRate^1.00) + 5.33*(eps_total)
+  Stress = 114.58 + 300.00*(t^-0.5) + 2.860*(sigma_ss) + 0.00*(CE^0.51) + 50.00*(CoolingRate^0.43) + -1.01*(eps_total)
 
 Target [TS_BN] (Tensile Strength (Before Normalizing)):
-  Stress = 310.62 + 300.00*(t^-0.5) + 1.451*(sigma_ss) + 560.87*(CE^2.00) + 0.35*(CoolingRate^1.00) + -18.77*(eps_total)
+  Stress = 321.22 + 300.00*(t^-0.5) + 1.591*(sigma_ss) + 517.21*(CE^1.95) + 50.00*(CoolingRate^0.69) + -22.86*(eps_total)

@@ -1,7 +1,7 @@
 {
  "Plate": {
   "YS_BN": {
-   "intercept": 96.51,
+   "intercept": 114.58,
    "terms": [
     {
      "coef": 300.0,
@@ -9,30 +9,30 @@
      "power": -0.5
     },
     {
-     "coef": 2.732,
+     "coef": 2.86,
      "var": "sigma_ss",
      "power": 1.0
     },
     {
      "coef": 0.0,
      "var": "CE",
-     "power": 2.0
+     "power": 0.51
     },
     {
-     "coef": 0.72,
+     "coef": 50.0,
      "var": "CoolingRate",
-     "power": 1.0
+     "power": 0.43
     },
     {
-     "coef": 5.33,
+     "coef": -1.01,
      "var": "eps_total",
      "power": 1.0
     }
    ],
-   "r2": 0.7376
+   "r2": 0.7986
   },
   "TS_BN": {
-   "intercept": 310.62,
+   "intercept": 321.22,
    "terms": [
     {
      "coef": 300.0,
@@ -40,27 +40,27 @@
      "power": -0.5
     },
     {
-     "coef": 1.451,
+     "coef": 1.591,
      "var": "sigma_ss",
      "power": 1.0
     },
     {
-     "coef": 560.87,
+     "coef": 517.21,
      "var": "CE",
-     "power": 2.0
+     "power": 1.95
     },
     {
-     "coef": 0.35,
+     "coef": 50.0,
      "var": "CoolingRate",
-     "power": 1.0
+     "power": 0.69
     },
     {
-     "coef": -18.77,
+     "coef": -22.86,
      "var": "eps_total",
      "power": 1.0
     }
    ],
-   "r2": 0.8386
+   "r2": 0.886
   }
  },
  "HRC": {}
