@@ -112,6 +112,9 @@ def _slice_scores(mill, x_key, xs, engine, raw_tuple, couple_post=False):
     _sync_tb_thickness_frame(mill, frame, (x_key,), raw_has_ratio=("TB_Ratio" in raw_dict))
     if mill == "Plate" and couple_post and x_key == "ACC_Laminar_Header":
         frame["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
-            frame["FM_Finish_Temp"], frame[x_key], frame["Plate_T_mm"])
+            frame["FM_Finish_Temp"], frame[x_key], frame["Plate_T_mm"],
+            width=frame["Plate_W_mm"] if "Plate_W_mm" in frame.columns else None,
+            speed=(frame[physics.LAMINAR_SPEED_KEY]
+                   if physics.LAMINAR_SPEED_KEY in frame.columns else None))
     scores = scoring.score_frame(mill, frame, engine=engine)
     return monotone_guardrail(scores, x_key, mill)

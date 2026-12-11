@@ -1,4 +1,6 @@
 {
+  "registry_version": "3.0",
+  "updated_at": "2026-12-10T16:07:08.099742+00:00",
   "Plate": {
     "Plate_T_mm": {
       "min": 6.0,
@@ -6,194 +8,221 @@
       "p05": 7.61,
       "p50": 16.0,
       "p95": 41.28,
-      "p99": 70.0,
-      "max": 205.0
+      "p99": 75.0,
+      "max": 150.0
     },
     "Plate_W_mm": {
       "min": 1240.0,
       "p01": 1360.0,
       "p05": 1560.0,
       "p50": 1889.0,
-      "p95": 2638.0,
+      "p95": 2608.0,
       "p99": 3050.0,
       "max": 3160.0
     },
-    "TB_Thickness_mm": {
-      "min": 15.7,
-      "p01": 15.7,
-      "p05": 15.7,
-      "p50": 40.0,
-      "p95": 80.0,
-      "p99": 80.0,
-      "max": 80.0
-    },
     "Slab_T_mm": {
-      "min": 199.0,
+      "min": 196.0,
       "p01": 199.0,
       "p05": 199.0,
       "p50": 218.0,
       "p95": 245.0,
       "p99": 248.0,
-      "max": 248.0
+      "max": 250.0
+    },
+    "TB_Thickness_mm": {
+      "min": 0.0,
+      "p01": 30.0,
+      "p05": 30.0,
+      "p50": 40.0,
+      "p95": 85.0,
+      "p99": 120.0,
+      "max": 232.0
+    },
+    "TB_Ratio": {
+      "min": 1.0,
+      "p01": 1.5303137254901962,
+      "p05": 1.873198847262248,
+      "p50": 2.547770700636943,
+      "p95": 3.942181340341656,
+      "p99": 5.333333333333333,
+      "max": 7.0
+    },
+    "FM_Temp_Before_Rolling": {
+      "min": 755.0,
+      "p01": 896.0,
+      "p05": 920.0,
+      "p50": 1038.0,
+      "p95": 1087.0,
+      "p99": 1095.0,
+      "max": 1126.0
+    },
+    "FM_Finish_Temp": {
+      "min": 690.0,
+      "p01": 718.0,
+      "p05": 754.0,
+      "p50": 831.0,
+      "p95": 918.0,
+      "p99": 943.5600000000013,
+      "max": 1044.0
+    },
+    "FM_Last_Pass_Drafting": {
+      "min": 0.1999999999999993,
+      "p01": 0.4199999999999999,
+      "p05": 0.5999999999999996,
+      "p50": 1.8000000000000007,
+      "p95": 3.5,
+      "p99": 5.0,
+      "max": 12.0
+    },
+    "ACC_Temp_Post_Laminar": {
+      "min": 405.0,
+      "p01": 608.0,
+      "p05": 645.0,
+      "p50": 744.0,
+      "p95": 826.0,
+      "p99": 850.0,
+      "max": 942.0
     },
     "Chem_C": {
-      "min": 0.0,
-      "p01": 0.0966,
-      "p05": 0.1182,
-      "p50": 0.177,
-      "p95": 0.198,
-      "p99": 0.21,
-      "max": 0.431
+      "min": 0.04,
+      "p01": 0.096,
+      "p05": 0.116,
+      "p50": 0.176,
+      "p95": 0.2,
+      "p99": 0.212,
+      "max": 0.443
     },
     "Chem_Mn": {
-      "min": 0.0,
-      "p01": 0.423,
-      "p05": 0.461,
-      "p50": 0.613,
-      "p95": 1.449,
-      "p99": 1.488,
+      "min": 0.168,
+      "p01": 0.42,
+      "p05": 0.46,
+      "p50": 0.61,
+      "p95": 1.44621,
+      "p99": 1.486,
       "max": 1.594
     },
     "Chem_Si": {
-      "min": 0.0,
-      "p01": 0.108,
-      "p05": 0.116,
-      "p50": 0.151,
+      "min": 0.01,
+      "p01": 0.109,
+      "p05": 0.118,
+      "p50": 0.16,
       "p95": 0.3086,
-      "p99": 0.326,
+      "p99": 0.32656,
       "max": 0.4
     },
     "Chem_P": {
       "min": 0.0,
-      "p01": 0.005,
+      "p01": 0.004,
       "p05": 0.006,
-      "p50": 0.0121,
-      "p95": 0.023,
+      "p50": 0.012,
+      "p95": 0.02291,
       "p99": 0.028,
       "max": 0.041
     },
     "Chem_S": {
       "min": 0.0,
       "p01": 0.001,
-      "p05": 0.0017,
+      "p05": 0.00171,
       "p50": 0.005,
       "p95": 0.01,
       "p99": 0.014,
       "max": 0.019
     },
+    "Chem_Al": {
+      "min": 0.0,
+      "p01": 0.018,
+      "p05": 0.021,
+      "p50": 0.03,
+      "p95": 0.04,
+      "p99": 0.04695,
+      "max": 0.059
+    },
+    "Chem_Nb": {
+      "min": 0.0,
+      "p01": 0.0,
+      "p05": 0.0,
+      "p50": 0.0017,
+      "p95": 0.03139399999999998,
+      "p99": 0.035,
+      "max": 0.047
+    },
+    "Chem_V": {
+      "min": 0.0,
+      "p01": 0.0,
+      "p05": 0.001,
+      "p50": 0.0033,
+      "p95": 0.01,
+      "p99": 0.028,
+      "max": 0.03607
+    },
+    "Chem_Ti": {
+      "min": 0.0,
+      "p01": 0.0,
+      "p05": 0.001,
+      "p50": 0.0019,
+      "p95": 0.01942,
+      "p99": 0.022,
+      "max": 0.028
+    },
     "Chem_Cu": {
       "min": 0.0,
       "p01": 0.005,
-      "p05": 0.0069,
-      "p50": 0.0175,
-      "p95": 0.163,
-      "p99": 0.214,
+      "p05": 0.0065,
+      "p50": 0.015,
+      "p95": 0.16155,
+      "p99": 0.213,
       "max": 0.337
     },
     "Chem_Ni": {
       "min": 0.0,
-      "p01": 0.0087,
+      "p01": 0.008,
       "p05": 0.01,
       "p50": 0.02,
-      "p95": 0.122,
-      "p99": 0.179,
+      "p95": 0.115,
+      "p99": 0.171,
       "max": 0.413
     },
     "Chem_Cr": {
       "min": 0.0,
       "p01": 0.005,
       "p05": 0.007,
-      "p50": 0.043,
-      "p95": 0.128,
-      "p99": 0.199,
+      "p50": 0.042,
+      "p95": 0.12,
+      "p99": 0.19,
       "max": 0.437
     },
     "Chem_Mo": {
       "min": 0.0,
       "p01": 0.0,
-      "p05": 0.0008,
+      "p05": 0.0007,
       "p50": 0.01,
-      "p95": 0.023,
-      "p99": 0.035,
+      "p95": 0.02263,
+      "p99": 0.034,
       "max": 0.08
-    },
-    "Chem_V": {
-      "min": 0.0,
-      "p01": 0.0,
-      "p05": 0.001,
-      "p50": 0.0039,
-      "p95": 0.0101,
-      "p99": 0.028,
-      "max": 0.0361
-    },
-    "Chem_Nb": {
-      "min": 0.0,
-      "p01": 0.0,
-      "p05": 0.0,
-      "p50": 0.002,
-      "p95": 0.0315,
-      "p99": 0.035,
-      "max": 0.047
-    },
-    "Chem_Ti": {
-      "min": 0.0,
-      "p01": 0.0,
-      "p05": 0.001,
-      "p50": 0.002,
-      "p95": 0.0194,
-      "p99": 0.022,
-      "max": 0.028
-    },
-    "Chem_Al": {
-      "min": 0.0,
-      "p01": 0.018,
-      "p05": 0.022,
-      "p50": 0.03,
-      "p95": 0.04,
-      "p99": 0.047,
-      "max": 0.059
     },
     "Chem_N": {
       "min": 0.0,
       "p01": 0.002,
       "p05": 0.002,
       "p50": 0.0042,
-      "p95": 0.0073,
+      "p95": 0.00736,
       "p99": 0.01,
       "max": 0.03
-    },
-    "FM_Finish_Temp": {
-      "min": 716.0,
-      "p01": 716.0,
-      "p05": 752.0,
-      "p50": 832.0,
-      "p95": 920.0,
-      "p99": 945.0,
-      "max": 945.0
-    },
-    "ACC_Temp_Post_Laminar": {
-      "min": 593.43,
-      "p01": 593.43,
-      "p05": 647.0,
-      "p50": 744.0,
-      "p95": 826.0,
-      "p99": 851.0,
-      "max": 851.0
     }
   },
   "HRC": {
     "Coil_T_mm": {
-      "min": 2.5,
+      "min": 2.0,
       "p01": 2.6,
       "p05": 2.8,
-      "p50": 6.0,
+      "p50": 6.01,
       "p95": 16.0,
       "p99": 19.0,
-      "max": 200.0
+      "max": 24.8
     },
     "Coil_W_mm": {
       "min": 900.0,
-      "p01": 1028.0,
+      "p01": 1024.0,
       "p05": 1062.0,
       "p50": 1200.0,
       "p95": 1524.0,
@@ -209,86 +238,104 @@
       "p99": 26.0,
       "max": 28.0
     },
+    "Temp_Transfer_Bar_C": {
+      "min": 754.0,
+      "p01": 842.0,
+      "p05": 867.0,
+      "p50": 937.0,
+      "p95": 990.0,
+      "p99": 1005.0,
+      "max": 1105.0
+    },
+    "Temp_FT_Avg_C": {
+      "min": 706.0,
+      "p01": 772.946,
+      "p05": 794.0,
+      "p50": 837.0,
+      "p95": 880.0,
+      "p99": 894.0,
+      "max": 973.0
+    },
+    "Temp_CT_Top_C": {
+      "min": 403.0,
+      "p01": 485.15,
+      "p05": 541.0,
+      "p50": 597.0,
+      "p95": 673.0,
+      "p99": 695.0,
+      "max": 739.0
+    },
+    "Temp_CT_Bot_C": {
+      "min": 400.0,
+      "p01": 449.6,
+      "p05": 510.0,
+      "p50": 578.0,
+      "p95": 653.0,
+      "p99": 672.3999999999996,
+      "max": 740.0
+    },
     "Chem_C": {
       "min": 0.02,
-      "p01": 0.039,
+      "p01": 0.04,
       "p05": 0.05,
-      "p50": 0.176,
-      "p95": 0.194,
+      "p50": 0.175,
+      "p95": 0.193,
       "p99": 0.2,
       "max": 0.234
     },
     "Chem_Mn": {
-      "min": 0.0,
-      "p01": 0.17,
-      "p05": 0.21,
-      "p50": 0.581,
-      "p95": 1.256,
-      "p99": 1.406,
-      "max": 1.406
+      "min": 0.153,
+      "p01": 0.18,
+      "p05": 0.22,
+      "p50": 0.58,
+      "p95": 1.254,
+      "p99": 1.403,
+      "max": 1.577
     },
     "Chem_Si": {
-      "min": 0.002,
+      "min": 0.005,
       "p01": 0.01,
-      "p05": 0.019,
+      "p05": 0.018,
       "p50": 0.127,
-      "p95": 0.257,
-      "p99": 0.326,
-      "max": 0.867
+      "p95": 0.255,
+      "p99": 0.325,
+      "max": 0.36
     },
     "Chem_P": {
-      "min": 0.0,
+      "min": 0.003,
       "p01": 0.004,
       "p05": 0.005,
       "p50": 0.01,
       "p95": 0.02,
-      "p99": 0.026,
+      "p99": 0.025,
       "max": 0.037
     },
     "Chem_S": {
-      "min": 0.0,
+      "min": 0.001,
       "p01": 0.001,
       "p05": 0.002,
-      "p50": 0.006,
+      "p50": 0.005,
       "p95": 0.011,
-      "p99": 0.015,
+      "p99": 0.014,
       "max": 0.025
     },
-    "Chem_Cu": {
-      "min": 0.0,
-      "p01": 0.006,
-      "p05": 0.007,
-      "p50": 0.012,
-      "p95": 0.2181,
-      "p99": 0.27,
-      "max": 0.666
+    "Chem_Al": {
+      "min": 0.012,
+      "p01": 0.018,
+      "p05": 0.021,
+      "p50": 0.035,
+      "p95": 0.049,
+      "p99": 0.054,
+      "max": 0.07
     },
-    "Chem_Ni": {
-      "min": 0.0,
-      "p01": 0.009,
-      "p05": 0.01,
-      "p50": 0.02,
-      "p95": 0.155,
-      "p99": 0.219,
-      "max": 0.471
-    },
-    "Chem_Cr": {
-      "min": 0.0,
-      "p01": 0.005,
-      "p05": 0.007,
-      "p50": 0.013,
-      "p95": 0.139,
-      "p99": 0.205,
-      "max": 0.442
-    },
-    "Chem_Mo": {
+    "Chem_Nb": {
       "min": 0.0,
       "p01": 0.0,
-      "p05": 0.001,
-      "p50": 0.01,
-      "p95": 0.035,
-      "p99": 0.049,
-      "max": 0.085
+      "p05": 0.0,
+      "p50": 0.001,
+      "p95": 0.004,
+      "p99": 0.018,
+      "max": 0.04
     },
     "Chem_V": {
       "min": 0.0,
@@ -299,15 +346,6 @@
       "p99": 0.008,
       "max": 0.031
     },
-    "Chem_Nb": {
-      "min": 0.0,
-      "p01": 0.0,
-      "p05": 0.0,
-      "p50": 0.001,
-      "p95": 0.004,
-      "p99": 0.019,
-      "max": 0.04
-    },
     "Chem_Ti": {
       "min": 0.0,
       "p01": 0.0,
@@ -317,23 +355,50 @@
       "p99": 0.005,
       "max": 0.038
     },
-    "Chem_Al": {
+    "Chem_Cu": {
       "min": 0.0,
-      "p01": 0.018,
-      "p05": 0.021,
-      "p50": 0.036,
-      "p95": 0.049,
-      "p99": 0.054,
-      "max": 0.07
+      "p01": 0.006,
+      "p05": 0.007,
+      "p50": 0.011,
+      "p95": 0.219,
+      "p99": 0.27,
+      "max": 0.666
+    },
+    "Chem_Ni": {
+      "min": 0.0,
+      "p01": 0.009,
+      "p05": 0.01,
+      "p50": 0.02,
+      "p95": 0.154,
+      "p99": 0.218,
+      "max": 0.471
+    },
+    "Chem_Cr": {
+      "min": 0.0,
+      "p01": 0.005,
+      "p05": 0.007,
+      "p50": 0.012,
+      "p95": 0.137,
+      "p99": 0.201,
+      "max": 0.442
+    },
+    "Chem_Mo": {
+      "min": 0.0,
+      "p01": 0.0,
+      "p05": 0.001,
+      "p50": 0.006,
+      "p95": 0.035,
+      "p99": 0.049,
+      "max": 0.085
     },
     "Chem_N": {
-      "min": 0.0,
+      "min": 0.001,
       "p01": 0.001,
       "p05": 0.002,
       "p50": 0.004,
       "p95": 0.008,
       "p99": 0.01,
-      "max": 0.054
+      "max": 0.02
     },
     "Chem_B": {
       "min": 0.0,
@@ -343,33 +408,6 @@
       "p95": 0.0,
       "p99": 0.001,
       "max": 0.016
-    },
-    "Temp_FT_Avg_C": {
-      "min": 574.0,
-      "p01": 770.9828,
-      "p05": 792.0,
-      "p50": 835.0,
-      "p95": 880.0,
-      "p99": 894.0,
-      "max": 973.0
-    },
-    "Temp_CT_Top_C": {
-      "min": 0.0,
-      "p01": 0.0,
-      "p05": 0.0,
-      "p50": 594.0,
-      "p95": 673.0,
-      "p99": 696.0,
-      "max": 696.0
-    },
-    "Temp_CT_Bot_C": {
-      "min": 0.0,
-      "p01": 0.0,
-      "p05": 0.0,
-      "p50": 557.0,
-      "p95": 648.0,
-      "p99": 670.0,
-      "max": 670.0
     }
   },
   "Normalizing_Domain": {
@@ -379,19 +417,9 @@
     }
   },
   "_caveats": {
-    "note": "This envelope was computed from the raw logged columns before the sanitising pass. Entries below document the known contamination; app/build_applicability_domain.py rebuilds the whole file from the cleaned tables when the campaign sheets are available locally.",
+    "note": "Rebuilt from the cleaned training tables with PHYSICAL_BOUNDS applied, by scripts/data/build_applicability_domain.py.",
     "dropped": {
-      "Plate.ACC_Laminar_Header": "This column is a laminar header COUNT (0-20 in the app). The logged percentiles (p01 671.67, max 9820) are temperatures from the documented column-swap entry error, so keeping the entry flagged every Plate schedule as extrapolation. Re-add it once rebuilt from the cleaned tables."
-    },
-    "not_monitored_low_side": {
-      "HRC.Temp_CT_Top_C": "p01 and p05 are 0.0 because blank coiling-temperature cells were logged as zero, so no input can fall below the envelope. Same for Temp_CT_Bot_C.",
-      "HRC.Temp_CT_Bot_C": "See Temp_CT_Top_C."
-    },
-    "absent": {
-      "HRC.Temp_Transfer_Bar_C": "No cleaned percentile is available for the Steckel transfer-bar temperature, and constraints.training_bounds falls back to the mill envelope for it. Add the entry here once rebuilt so the optimizer window opens from the trained band.",
-      "Plate.FM_Temp_Before_Rolling": "No cleaned percentile is available for the plate entry temperature either; constraints.training_bounds falls back to the mill envelope for it, same as HRC.Temp_Transfer_Bar_C.",
-      "note": "The min/max keys of several entries were clamped to their p01/p99 for the same reason: the logged extremes are decimal-shift or column-swap typos, and the OOD check only reads p01/p99."
-    },
-    "gauge_note": "HRC Coil_T_mm is capped at 16.0 mm in the app input (the mill product range) while the fitted feature clip runs to 25.0 mm and this envelope says p99 19.0. The clip is the trained bound and is left alone; the input cap and the envelope should converge when this file is rebuilt."
+      "Plate.ACC_Laminar_Header": "logged max 9820.0 exceeds the hardware cap 8; the column is contaminated"
+    }
   }
 }

@@ -78,17 +78,17 @@ def _domain():
 
 def test_plate_domain_defines_tb_thickness_envelope():
     block = _domain()["Plate"]["TB_Thickness_mm"]
-    assert block["p99"] == 80.0
+    assert block["p99"] == 120.0
     assert block["p01"] <= block["p99"]
 
 
 def test_plate_tb_above_envelope_warns():
-    """Plate transfer bar never used to warn; 110 mm is outside the full historical range."""
-    raw = dict(mill_config.defaults("Plate"), Rolling_Type="AR", TB_Thickness_mm=110.0)
+    """Plate transfer bar never used to warn; 150 mm is above the 2026-12 campaign's P99 of 120 mm."""
+    raw = dict(mill_config.defaults("Plate"), Rolling_Type="AR", TB_Thickness_mm=150.0)
     warnings, _notices = explainer.check_applicability_domain("Plate", raw)
     tb_flags = [w for w in warnings if w.get("param") == "TB_Thickness_mm"]
-    assert tb_flags, "no applicability-domain warning for TB_Thickness_mm=110"
-    assert tb_flags[0]["bound"] == 80.0
+    assert tb_flags, "no applicability-domain warning for TB_Thickness_mm=150"
+    assert tb_flags[0]["bound"] == 120.0
 
 
 def test_plate_tb_default_stays_in_distribution():
@@ -126,7 +126,7 @@ def test_tb_ratio_propagates_to_features_indicators_and_ood():
     plate_ood = dict(mill_config.defaults("Plate"), TB_Ratio=7.0, Plate_T_mm=16.0)
     plate_ood.pop("TB_Thickness_mm", None)
     p_warn, _ = explainer.check_applicability_domain("Plate", plate_ood)
-    assert any(w.get("param") == "TB_Thickness_mm" for w in p_warn)
+    assert any(w.get("param") in ("TB_Thickness_mm", "TB_Ratio") for w in p_warn)
 
     hrc_ood = dict(mill_config.defaults("HRC"), TB_Ratio=12.0, Coil_T_mm=6.0)
     hrc_ood.pop("TB_Thick_mm", None)

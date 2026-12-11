@@ -128,6 +128,7 @@ def test_plate_tb_ratio_headers_and_post_laminar_coupling():
         df["FM_Finish_Temp"].to_numpy(dtype=float),
         hdrs,
         df["Plate_T_mm"].to_numpy(dtype=float),
+        width=df["Plate_W_mm"].to_numpy(dtype=float),
     )
     assert np.allclose(df["ACC_Temp_Post_Laminar"].to_numpy(dtype=float), expected_post, rtol=1e-9, atol=1e-9)
 

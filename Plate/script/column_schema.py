@@ -628,5 +628,17 @@ SCHEMA = [
         "cat_patterns": ["z test"],
         "header_patterns": [r"^z avg$", r"^z_avg$"],
         "dtype": "float"
+    },
+
+    # Optional: laminar line speed (mm/s). Logged on only a small share of plates and used only by the
+    # post-laminar temperature estimate (app/core/physics.py), never as a model feature. A sheet
+    # without this column is still valid, so the layout check does not count it as drift.
+    {
+        "name": "ACC_Laminar_Speed",
+        "group": "Accelerated Cooling Setup",
+        "cat_patterns": ["finishing mill", "accelerated cooling", "cooling", "laminar"],
+        "header_patterns": [r"^laminar rot speed$"],
+        "dtype": "float",
+        "optional": True
     }
 ]

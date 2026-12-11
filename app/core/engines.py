@@ -72,7 +72,7 @@ def boosted_model(mill, family, target):
 
 @st.cache_resource(show_spinner=False)
 def champion_plan(mill):
-    """Determines the champion model family and holdout stats per target.
+    """Determines the champion model family (by grouped-CV R2, else holdout R2) and holdout stats per target.
 
     Targets without a boosted artifact get None here; predict_champion then falls back
     to the shipped joblib bundle and reports the leaderboard's own numbers. Never
@@ -81,16 +81,22 @@ def champion_plan(mill):
     index = boosted_index(mill)
     plan = {}
     for target in TARGET_LABEL[mill]:
-        best_fam, best_r2, best_rmse = None, -999.0, None
-        for fam in ("cat", "xgb", "lgbm"):
-            if fam in index and target in index[fam]:
-                r2 = float(index[fam][target].get("r2", -999.0))
-                if r2 > best_r2:
-                    best_r2 = r2
-                    best_fam = fam
-                    best_rmse = float(index[fam][target].get("rmse", 0.0))
+        present = [fam for fam in ("cat", "xgb", "lgbm") if fam in index and target in index[fam]]
+        # Champion = highest grouped-CV R2 when every family of the target carries it (a single
+        # 80/20 holdout is noise on the small-n targets); otherwise the holdout R2. Ties at the
+        # stored precision keep the cat, xgb, lgbm order (first one wins, strict >).
+        use_cv = bool(present) and all(index[fam][target].get("cv_r2") is not None for fam in present)
+        key = "cv_r2" if use_cv else "r2"
+        best_fam, best_score = None, -999.0
+        for fam in present:
+            score = round(float(index[fam][target].get(key, -999.0)), 4)
+            if score > best_score:
+                best_score, best_fam = score, fam
         if best_fam is not None:
-            plan[target] = {"family": best_fam, "r2": best_r2, "rmse": best_rmse}
+            meta = index[best_fam][target]
+            plan[target] = {"family": best_fam, "r2": float(meta.get("r2", -999.0)),
+                            "rmse": float(meta.get("rmse", 0.0)),
+                            "cv_r2": (float(meta["cv_r2"]) if meta.get("cv_r2") is not None else None)}
         else:
             plan[target] = None
     return plan

@@ -12,3 +12,6 @@ catboost_info/
 # never commit credentials; Streamlit Cloud secrets are configured in its dashboard
 .streamlit/secrets.toml
 .modal.toml
+
+# Confidential production workbooks used for retraining: never publish
+Data Training/

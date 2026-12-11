@@ -236,7 +236,7 @@ def _serialize_model(model, family: str, tmp_dir: str, stem: str) -> tuple[str, 
 
 
 def _pick_champion_family(family_metrics: dict) -> str:
-    """Select champion family matching core/engines.py::champion_plan (highest rounded R2)."""
+    """Select champion family matching core/engines.py::champion_plan (highest rounded R2 at the time of the ablation; the app now picks by grouped-CV R2)."""
     return max(
         FAMILIES,
         key=lambda f: (round(family_metrics[f]["r2_raw"], 4), -FAMILIES.index(f)),

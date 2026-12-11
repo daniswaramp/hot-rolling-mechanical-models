@@ -3,7 +3,7 @@
 Two sections, kept apart on purpose:
 
 * "as trained" — the split and scores the shipped artifacts were actually fitted
-  with, during the 2026-10 campaign. Recorded from that campaign's reports and
+  with, during the 2026-12 campaign. Recorded from that campaign's reports and
   training log; re-deriving them from today's cleaned tables would misstate the
   models, because the tables have since been sanitised.
 * "current" — what the cleaned tables contain right now: usable rows, unique
@@ -35,6 +35,10 @@ LOG = {
     "Plate": os.path.join(ROOT, "Plate", "reports", "sanitise_log.csv"),
     "HRC": os.path.join(ROOT, "HRC", "reports", "sanitise_log.csv"),
 }
+INGEST_LOG = {
+    "Plate": os.path.join(ROOT, "Data Training", "ingest_logs", "plate_sanitise_log.csv"),
+    "HRC": os.path.join(ROOT, "Data Training", "ingest_logs", "hrc_sanitise_log.csv"),
+}
 LEADERBOARD = {
     "Plate": os.path.join(ROOT, "Plate", "reports", "tuning_and_ensemble_leaderboard.csv"),
     "HRC": os.path.join(ROOT, "HRC", "reports", "hrc_tuning_leaderboard.csv"),
@@ -50,36 +54,36 @@ TARGET_COLUMNS = {
     "HRC": {"YS_BN": "YS_BN_MPa", "TS_BN": "TS_BN_MPa", "EL_BN": "EL_BN_pct"},
 }
 
-# Recorded at training time (2026-10 campaign). The reports only carry the Samples
+# Recorded at training time (2026-12 campaign). The reports only carry the Samples
 # column — total usable rows on Plate, holdout rows on HRC — so the split breakdown
 # below is carried verbatim from that campaign's training log rather than re-derived.
 RECORDED_AT_TRAINING = {
     "Plate": {
-        "heats_total": 1765, "heats_train": 1412, "heats_holdout": 353,
+        "heats_total": 1897, "heats_train": 1517, "heats_holdout": 380,
         "targets": {
-            "YS_BN": {"train_rows": 6302, "holdout_rows": 1632, "usable_rows": 7934, "holdout_heats": 353},
-            "TS_BN": {"train_rows": 6302, "holdout_rows": 1631, "usable_rows": 7933, "holdout_heats": 353},
-            "EL_BN": {"train_rows": 6284, "holdout_rows": 1627, "usable_rows": 7911, "holdout_heats": 353},
-            "YS_AN": {"train_rows": 578, "holdout_rows": 145, "usable_rows": 723, "holdout_heats": 118},
-            "TS_AN": {"train_rows": 577, "holdout_rows": 145, "usable_rows": 722, "holdout_heats": 118},
-            "EL_AN": {"train_rows": 577, "holdout_rows": 145, "usable_rows": 722, "holdout_heats": 118},
-            "Impact_0C": {"train_rows": 933, "holdout_rows": 234, "usable_rows": 1167, "holdout_heats": 212},
-            "Impact_m20C": {"train_rows": 372, "holdout_rows": 94, "usable_rows": 466, "holdout_heats": 86},
-            "Impact_m40C": {"train_rows": 156, "holdout_rows": 39, "usable_rows": 195, "holdout_heats": 34},
-            "Z_Test": {"train_rows": 314, "holdout_rows": 79, "usable_rows": 393, "holdout_heats": 72},
+            "YS_BN": {"train_rows": 7365, "holdout_rows": 1769, "usable_rows": 9134, "holdout_heats": 380},
+            "TS_BN": {"train_rows": 7363, "holdout_rows": 1771, "usable_rows": 9134, "holdout_heats": 380},
+            "EL_BN": {"train_rows": 7367, "holdout_rows": 1741, "usable_rows": 9108, "holdout_heats": 380},
+            "YS_AN": {"train_rows": 593, "holdout_rows": 167, "usable_rows": 760, "holdout_heats": 30},
+            "TS_AN": {"train_rows": 592, "holdout_rows": 167, "usable_rows": 759, "holdout_heats": 30},
+            "EL_AN": {"train_rows": 592, "holdout_rows": 167, "usable_rows": 759, "holdout_heats": 30},
+            "Impact_0C": {"train_rows": 1012, "holdout_rows": 284, "usable_rows": 1296, "holdout_heats": 91},
+            "Impact_m20C": {"train_rows": 386, "holdout_rows": 114, "usable_rows": 500, "holdout_heats": 35},
+            "Impact_m40C": {"train_rows": 170, "holdout_rows": 39, "usable_rows": 209, "holdout_heats": 15},
+            "Z_Test": {"train_rows": 342, "holdout_rows": 95, "usable_rows": 437, "holdout_heats": 31},
         },
     },
     "HRC": {
-        "heats_total": 4595, "heats_train": 3676, "heats_holdout": 919,
+        "heats_total": 3942, "heats_train": 3153, "heats_holdout": 789,
         "targets": {
-            "YS_BN": {"train_rows": 8884, "holdout_rows": 2221, "usable_rows": 11105, "holdout_heats": 919},
-            "TS_BN": {"train_rows": 8884, "holdout_rows": 2221, "usable_rows": 11105, "holdout_heats": 919},
-            "EL_BN": {"train_rows": 8884, "holdout_rows": 2221, "usable_rows": 11105, "holdout_heats": 919},
+            "YS_BN": {"train_rows": 8156, "holdout_rows": 2072, "usable_rows": 10228, "holdout_heats": 789},
+            "TS_BN": {"train_rows": 8155, "holdout_rows": 2071, "usable_rows": 10226, "holdout_heats": 789},
+            "EL_BN": {"train_rows": 8155, "holdout_rows": 2070, "usable_rows": 10225, "holdout_heats": 789},
         },
     },
 }
 
-SPLIT_METHOD = "GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42) on Heat_ID"
+SPLIT_METHOD = "GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42) on the normalised Heat_ID"
 SAMPLES_SEMANTICS = {
     "Plate": "leaderboard Samples = usable rows for that target",
     "HRC": "leaderboard Samples = holdout rows for that target",
@@ -89,7 +93,7 @@ SAMPLES_SEMANTICS = {
 def sanitise_counts(mill):
     """Cells repaired vs blanked, from the sanitising audit trail."""
     counts = {"cells_rescaled": 0, "cells_blanked": 0, "log_found": False}
-    path = LOG[mill]
+    path = LOG[mill] if os.path.exists(LOG[mill]) else INGEST_LOG[mill]
     if not os.path.exists(path):
         return counts
     try:
@@ -156,7 +160,7 @@ def build(mill):
     return {
         "split_method": SPLIT_METHOD,
         "as_trained": {
-            "note": "recorded at training time (2026-10 campaign); do not refresh from the "
+            "note": "recorded at training time (2026-12 campaign); do not refresh from the "
                     "cleaned tables, which have since been sanitised",
             "heats_total": recorded["heats_total"],
             "heats_train": recorded["heats_train"],
@@ -164,8 +168,9 @@ def build(mill):
             "targets": as_trained_targets,
         },
         "current": {
-            "ingested_rows": int(len(table)) + counts_ingested_note(mill)[0],
+            "ingested_rows": int(len(table)) + counts_ingested_note(mill)[0] + NO_CHEMISTRY_REMOVED[mill],
             "duplicate_rows_removed": counts_ingested_note(mill)[0],
+            "no_chemistry_rows_removed": NO_CHEMISTRY_REMOVED[mill],
             "usable_rows": int(len(table)),
             "unique_heats": heats,
             "cells_rescaled": counts["cells_rescaled"],
@@ -177,9 +182,10 @@ def build(mill):
     }
 
 
-# Duplicate records removed by the 2026-10-30 sanitise pass, recorded here because the
-# cleaned CSV no longer contains them. Plate had none; HRC carried 1,182 exact rows.
-DUPLICATES_REMOVED = {"Plate": 0, "HRC": 1182}
+# Rows the 2026-12 ingest removed before the cleaned CSV was written, recorded here because the
+# CSV no longer contains them: exact duplicate records, and tested rows with no chemistry at all.
+DUPLICATES_REMOVED = {"Plate": 4, "HRC": 1182}
+NO_CHEMISTRY_REMOVED = {"Plate": 41, "HRC": 323}
 
 
 def counts_ingested_note(mill):
@@ -189,7 +195,7 @@ def counts_ingested_note(mill):
 
 def main():
     bundle = {"generated": date.today().isoformat(),
-              "ingested_rows_recorded": {"Plate": 23845, "HRC": 20298}}
+              "ingested_rows_recorded": {"Plate": 27613, "HRC": 20611}}
     for mill in ("Plate", "HRC"):
         payload = build(mill)
         if payload:

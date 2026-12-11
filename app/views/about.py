@@ -29,6 +29,10 @@ are lower than a naive fit would show.
   assumption. One caveat to keep visible: the NLR constitutive fit carries five terms (gauge,
   solid solution, CE, header cooling, total strain) and **no finishing-temperature term**, so
   read it for chemistry and gauge effects, not for how the exit temperature moves properties.
+- **Post-laminar temperature**: the sidebar estimates it from thickness, finish temperature,
+  laminar headers, laminar speed and width (fitted on 17,182 plates; typically within 27 °C, 95 %
+  within 50 °C). Speed was logged on few plates, so its effect is small and poorly identified.
+  Untick "Auto post-laminar temperature" to type the plant's own reading.
 - **Uncertainty**: 95 % intervals from split-conformal calibration on held-out melts, checked
   against melt-grouped bootstrap resampling; both reports ship beside every score.
 - **Stack**: Python, pandas, scikit-learn, XGBoost, LightGBM, CatBoost, Plotly, Streamlit.

@@ -248,7 +248,10 @@ def view_diagnostics(mill):
                         "ensemble": "Stacking"}.get(fam_key, fam_key or "not shipped")
             champ_r2 = champ_cfg.get("r2")
             champ_badge_cls = "ok" if fam_key in ("cat", "xgb", "lgbm") else "warn"
-            champ_cell = (f'<span class="pill {champ_badge_cls}">{fam_name}</span> '
+            champ_cv = champ_cfg.get("cv_r2")
+            champ_tip = (f' title="Champion chosen by grouped-CV R² {champ_cv:.3f}; the number shown is the 80/20 holdout"'
+                         if champ_cv is not None else "")
+            champ_cell = (f'<span class="pill {champ_badge_cls}"{champ_tip}>{fam_name}</span> '
                           f'<b style="font-family:monospace; font-size:13px; color:{ACCENT};">{champ_r2:.3f}</b>'
                           if champ_r2 is not None else '<span class="muted">—</span>')
 
@@ -365,7 +368,8 @@ def view_diagnostics(mill):
     ])
     
     with diag_tabs[0]:
-        st.caption("Visual audit of predictions versus actual measured test values on held-out melt heats.")
+        st.caption("Visual audit of predictions versus actual measured test values on held-out melt heats. "
+                   "These points are the previous model set (October 2026); the scores above are the current one.")
         avail_targets = []
         if mill == "Plate":
             if "YS_BN_Actual" in val_df.columns: avail_targets.append(("YS_BN", "Yield Strength (YS Before Normalizing)", "YS_BN_Actual", "YS_BN_Pred_Best", "MPa", 20.0))

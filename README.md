@@ -5,10 +5,11 @@ certify before it is rolled. This repository is my attempt at answering it with 
 defend, for both routes at the plant: heavy plate off the roughing and finishing mills, and Steckel
 mill coil off the reversing mill.
 
-Plate: 23,845 plates, 84 logged columns, ten certified properties including Charpy at 0, -20 and
--40 °C and through-thickness reduction of area. Coil: 20,298 coils logged, 19,116 usable after
-the sanitising pass removed 1,182 duplicate records, three properties. Both tables carry a
-written audit trail (`reports/sanitise_log.csv` stays out of the public repository with the heats).
+Plate: 27,568 plates from 2,015 melts (84 logged columns, 4 duplicate rows and 41 tested rows with no
+chemistry dropped), ten certified properties including Charpy at 0, -20 and -40 °C and through-thickness
+reduction of area. Coil: 20,611 coils logged, 19,106 usable from 5,331 melts after the ingest dropped
+1,182 duplicate records and 323 tested rows with no chemistry; three properties. Both tables carry a
+written audit trail (the sanitise logs stay out of the public repository with the heats).
 
 ---
 
@@ -18,31 +19,37 @@ Split by melt, not by row. `GroupShuffleSplit` on the ladle heat identifier keep
 cast on the same side of the boundary, which is stricter than a random split and the reason these
 scores sit lower than a naive fit would show.
 
-| route | target | R2 (stacked ensemble) | R2 (served Champion GBDT) | 95% Conformal Width |
-|---|---|---|---|---|
-| Plate | tensile, as rolled | 0.9435 | 0.9419 | ±27.26 MPa (95.0% coverage) |
-| Plate | yield, as rolled | 0.9204 | 0.9204 | ±33.96 MPa (95.0% coverage) |
-| Plate | elongation, as rolled | 0.6628 | 0.4986 | ±4.46 % (95.0% coverage) |
-| Plate | tensile, normalised | 0.6331 | 0.5695 | ±39.31 MPa (94.6% coverage) |
-| Plate | yield, normalised | 0.4926 | 0.4020 | ±32.68 MPa (94.6% coverage) |
-| Plate | elongation, normalised | 0.6533 | 0.5709 | ±5.04 % (94.6% coverage) |
-| Plate | Charpy 0 °C | 0.3799 | 0.3533 | ±99.4 J (94.7% coverage) |
-| Plate | Charpy −20 °C | 0.3033 | 0.2983 | ±121.36 J (94.8% coverage) |
-| Plate | Charpy −40 °C | 0.4266 | 0.3716 | ±118.77 J (92.9% coverage) |
-| Plate | Z-test | 0.6169 | 0.5667 | ±9.95 % (94.2% coverage) |
-| Coil | tensile | 0.7954 | 0.7922 | ±36.91 MPa (95.0% coverage) |
-| Coil | elongation | 0.6356 | 0.6306 | ±5.43 % (95.0% coverage) |
-| Coil | yield | 0.6146 | 0.6097 | ±53.25 MPa (95.0% coverage) |
+| route | target | champion | R2 holdout | R2 grouped CV | R2 stacked ensemble | 95% conformal half-width |
+|---|---|---|---|---|---|---|
+| Plate | tensile, as rolled | LightGBM | 0.9236 | 0.9322 | 0.9259 | ±29.03 MPa |
+| Plate | yield, as rolled | CatBoost | 0.9092 | 0.9111 | 0.9099 | ±33.45 MPa |
+| Plate | elongation, as rolled | XGBoost | 0.6221 | 0.6371 | 0.6242 | ±4.26 % |
+| Plate | tensile, normalised | CatBoost | 0.5503 | 0.5788 | 0.5990 | ±32.15 MPa |
+| Plate | yield, normalised | CatBoost | 0.4777 | 0.4102 | 0.4974 | ±29.74 MPa |
+| Plate | elongation, normalised | CatBoost | 0.5161 | 0.6217 | 0.5646 | ±4.58 % |
+| Plate | Charpy 0 °C | XGBoost | 0.4670 | 0.5481 | 0.4557 | ±100.83 J |
+| Plate | Charpy −20 °C | CatBoost | 0.5816 | 0.6017 | 0.5674 | ±117.01 J |
+| Plate | Charpy −40 °C | CatBoost | −0.0637 | 0.3443 | 0.0010 | ±160.51 J |
+| Plate | Z-test | stacked ensemble | n/a | n/a | 0.4688 | ±12.14 % |
+| Coil | tensile | CatBoost | 0.7827 | 0.7904 | 0.7780 | ±35.77 MPa |
+| Coil | elongation | LightGBM | 0.5750 | 0.6122 | 0.5715 | ±5.57 % |
+| Coil | yield | LightGBM | 0.6092 | 0.6080 | 0.6055 | ±53.45 MPa |
 
-The app serves **Champion GBDT** by default (the best of CatBoost/XGBoost/LightGBM per target,
-from `models/boosted_out/`), so the "served" column is what a fresh simulation reports. The stacked
-`.joblib` ensembles score a point or two higher on several targets and stay selectable in the
-sidebar's engine dropdown; their numbers are the second column. Both are scored on the same
-held-out melts, and the conformal widths beside every prediction were calibrated on the champion
-residuals.
+**Holdout** is one 80/20 split by melt (seed 42, 380 Plate heats and 789 coil heats held out), the
+same rule as before. **Grouped CV** is 5-fold cross-validation by melt (one shuffled `GroupKFold` pass, seed 42) over every usable row; training recipes were chosen earlier on repeated 5x5 grouped CV.
+On the small targets the holdout is only 15 to 35 melts and is noise (Charpy −40 °C reads −0.06 on the
+holdout and 0.34 in CV), so **the champion family of each target is the one with the highest grouped-CV R2**
+(ties in the order CatBoost, XGBoost, LightGBM). The stacked-ensemble figures are the old joblib engines refitted on the same split.
 
-Plate covers 353 held-out heats and 7,934 measured plates; coil covers 919 heats and 2,221 coils.
-Every score carries a 95 % bootstrap interval and a finite-sample calibrated split-conformal prediction interval.
+The app serves **Champion GBDT** by default (from `models/boosted_out/`), so the champion columns are what
+a fresh simulation reports. The stacked `.joblib` ensembles stay selectable in the sidebar's engine
+dropdown. The conformal half-width beside every prediction is the 95th percentile of the champion's
+grouped out-of-fold absolute residuals over all usable rows.
+
+Every score carries a 95 % bootstrap interval (`reports/bootstrap_confidence_intervals.csv`) and a
+finite-sample split-conformal interval. Measured on held-out melts with the quantile taken from the
+training side only, 95 % coverage held on the large targets (94.5 to 95.1 %) and fell short on the
+small ones: normalised tensile 86 %, normalised elongation 90 %, Charpy −40 °C 92 %.
 
 Coil scores lower for a reason I can name: a reversing mill with heated coiler boxes leaves less
 thermal history to learn from than roughing plus finishing, and there is no normalising step.
@@ -65,6 +72,7 @@ Prediction explainability is powered by native C-level TreeSHAP (<20 ms). Indivi
 - **Grain Refinement & Microalloy Precipitation**: Hall-Petch effect ($1/\sqrt{t}$), Niobium, Vanadium, Titanium.
 - **True Deformation Strain**: Logarithmic drafting across roughing and finishing.
 - **Thermomechanical Cooling**: Finish rolling temperature, laminar spray cooling rate, and transformation supercooling ($FRT - Ar_3$).
+  The post-laminar temperature that drives it is estimated from thickness, finish temperature, headers, laminar speed and width (typically within 27 C) unless typed by hand; see `app/core/physics.py` and `scripts/training/fit_laminar_modal.py`.
 
 ### 4. Inverse Setpoint Optimizer (Reverse Design)
 Given target specification limits (e.g. ASTM A 572 Gr 50, JIS G 3101 SS400, SM490B, ASME SA 516 Gr 70) and plate gauge, the optimizer evaluates discrete candidate schedules in vectorized batches (<150 ms). It solves for the optimal chemistry, finish rolling temperature, and laminar cooling headers that achieve statistical compliance ($C_{pk} \ge 1.33$ conformal margin) while minimizing Carbon Equivalent ($CE_{IIW}$) and microalloy cost.
@@ -159,12 +167,44 @@ credits, so share the app only with people who should be able to run campaigns.
 
 ---
 
+## Training data and retraining
+
+The campaign data are two workbooks in `Data Training/` (git-ignored, never committed): the plate workbook
+(`01. PLATE DATA ROLLING.xlsx`, sheet `2026`) and the coil workbook (`02. COIL DATA ROLLING.xlsx`,
+sheet `Process Report`). One command checks the layout, runs the ETL, sanitises and writes both cleaned tables:
+
+```cmd
+python scripts/data/ingest_training_workbooks.py
+```
+
+Training runs on Modal only (never locally); the cleaned tables go to the `grp-plate-data` volume first,
+and the retraining script stages its work in `scripts/training/retrain_modal.py`:
+
+```cmd
+python -m modal run scripts/training/retrain_modal.py --stage experiment
+python -m modal run scripts/training/retrain_modal.py --stage repeatcv
+python -m modal run scripts/training/retrain_modal.py --stage final --keep-incomplete HRC,Plate
+python -m modal run scripts/training/retrain_modal.py --stage sweep
+```
+
+The final stage writes a candidate tree (models, reports, registry, conformal tables) that is reviewed and
+copied over `models/`, `Plate/` and `HRC/`; afterwards rebuild the bundles with the scripts in `scripts/data/`
+(`build_stats_bundle`, `build_trend_bundle`, `build_applicability_domain`, `build_data_audit`) and recalibrate
+the normalising physics with `scripts/training/tune_normalizing_modal.py`.
+
+---
+
 ## Limits
 
 These models describe two mills and the grade families already rolled on them. Outside those ranges
 they extrapolate. Toughness and normalised yield carry the widest intervals, and the
 after-normalising targets are a different physical problem: the heat treatment does work the rolling
-never did.
+never did. Known weaknesses of the current fit:
+
+- Charpy at −40 °C has 209 usable rows from 72 melts; its holdout is 15 melts and its R2 is unstable.
+- After-normalising tensile and elongation rest on 150 melts (about 760 rows).
+- Recent coils often lack chemistry; 323 tested coils with none were dropped, so the newest heats are underrepresented.
+- Coiling temperature at the bottom of the coil has many gaps, so the model leans on the top reading.
 
 The input widgets now accept transfer-bar thickness well beyond each mill's historical envelope
 (Plate up to 120 mm, coil up to 105 mm), and the feature modules no longer saturate silently above

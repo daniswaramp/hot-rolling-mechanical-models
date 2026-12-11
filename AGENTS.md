@@ -15,13 +15,13 @@ The platform is partitioned into two distinct steel rolling product routes:
 1. **`Plate\` (Heavy Plate Sequential Rolling)**:
    - **Product**: Thick structural, pressure vessel, and offshore steel plates (gauge $6\text{ mm} - 120\text{ mm}$).
    - **Process**: Reheating furnace $\rightarrow$ Roughing mill $\rightarrow$ Finishing mill $\rightarrow$ Accelerated Cooling (ACC Laminar headers) $\rightarrow$ As-Rolled / TMCP (Before Normalizing) and optional furnace heat treatment (After Normalizing).
-   - **Active Dataset**: 23,845 plates extracted from `Plate\raw\PLATE SEQUENTIAL ROLLING RESULT - 2026.xlsx`
-     (sanitised in place: 534 cells repaired, 0 duplicate rows).
+   - **Active Dataset** (2026-12 campaign): 27,568 usable plates from 2,015 melts, ingested from
+     `Data Training\01. PLATE DATA ROLLING.xlsx` (sheet `2026`) (27,613 rows; 4 duplicates and 41 tested rows with no chemistry dropped).
 2. **`HRC\` (Steckel Mill Hot Rolled Coil)**:
    - **Product**: Continuous hot-rolled strip coiled into coils (gauge $2.5\text{ mm} - 16\text{ mm}$).
    - **Process**: Reheating furnace $\rightarrow$ Plate/Roughing mill $\rightarrow$ 4-high reversing Steckel Mill (with heated mandrel coiler boxes) $\rightarrow$ Runout Table (ROT) laminar spray cooling $\rightarrow$ Downcoiler.
-   - **Active Dataset**: 20,298 coils extracted from `HRC\raw\STECKEL_MILL_REPORT.xlsx`
-     (sanitised in place: 1,182 duplicate records removed → 19,116 usable rows, 7,515 cells repaired).
+   - **Active Dataset** (2026-12 campaign): 19,106 usable coils from 5,331 melts, ingested from
+     `Data Training\02. COIL DATA ROLLING.xlsx` (sheet `Process Report`) (20,611 rows; 1,182 duplicates and 323 tested rows with no chemistry dropped).
 
 One surface sits on top of those pipelines:
 
@@ -75,19 +75,23 @@ Whenever modifying or extending this codebase, maintain these design constraints
    - Known exception: the in-app refit (`app\views\retrain.py`, `view_retrain`) falls back to a random row
      split when the uploaded sheet carries 50 or fewer distinct `Heat_ID` values. Treat those R² figures
      as optimistic, and prefer a sheet with real heat identifiers.
-6. **Automatic Preflight Data Sync & Table Sanitising**:
+6. **Training Data Ingest (2026-12)**:
+   - The two campaign workbooks live in `Data Training\` (git-ignored, never committed). `python scripts\data\ingest_training_workbooks.py` verifies their layout, runs the ETL, sanitises and writes `Plate\csv\plate_rolling_2026_cleaned.csv` and `HRC\csv\steckel_mill_cleaned.csv` (idempotent; prints aggregates only; logs go to `Data Training\ingest_logs\`). It needs `python-calamine`.
+   - Retraining is Modal only: `python -m modal run scripts\training\retrain_modal.py --stage experiment|repeatcv|final|sweep` (`--keep-incomplete HRC,Plate`), then copy the candidate tree over `models\`, `Plate\{models,reports}`, `HRC\{models,reports}` and rebuild the bundles. Modal images that mount the repo must ignore `Data Training`, `**/csv` and `web` (see `IMAGE_IGNORE`).
+   - **Champion rule**: per target, the family with the highest grouped-CV R2 (`cv_r2`, 4 decimals, ties in cat, xgb, lgbm order); holdout R2 only when a family lacks `cv_r2`. `engines.champion_plan` implements it and `tests\test_conformal.py` ties it to the conformal tables.
+   - Older note on the sanitising pass:
    - The ETL runners verify the modification timestamp of raw Excel files (`raw\*.xlsx`) against cleaned CSVs (`csv\*.csv`).
    - If raw Excel has changed, fast ETL automatically executes to refresh the CSV before cloud upload.
    - The `run_*_etl.bat` launchers of the author's workspace (they are not part of this repository) end with `scripts\data\sanitise_training_tables.py`, which rewrites the CSV in place: decimal-shift typos are rescaled by 10/100/1000 when the result lands inside `PHYSICAL_BOUNDS` (otherwise blanked), exact duplicate rows are dropped, and every change is written to `<route>\reports\sanitise_log.csv` (kept out of the repository — it carries batch identifiers). Training applies the same rule internally. Re-run `scripts\data\build_stats_bundle.py`, `scripts\data\build_trend_bundle.py` and `scripts\data\build_data_audit.py` after it — the last one regenerates the governance manifest (`models/data_audit.json`) that the Diagnostics tab reads.
 7. **Public Repository, Private Data**:
    - This repository is what GitHub and Streamlit Community Cloud serve (`daniswaramp/hot-rolling-mechanical-models`, branch `main`).
-     The raw campaign Excels (`raw\`), the cleaned CSVs (`csv\`), `sanitise_log.csv` and any credentials stay out of it:
-     `.gitignore` covers `Plate/csv/`, `HRC/csv/`, `.env`, `.streamlit/secrets.toml` and `.modal.toml`.
+     The campaign workbooks (`Data Training\`, `raw\`), the cleaned CSVs (`csv\`), the sanitise logs and any credentials stay out of it:
+     `.gitignore` covers `Data Training/`, `Plate/csv/`, `HRC/csv/`, `.env`, `.streamlit/secrets.toml` and `.modal.toml`.
    - Never commit a credential. The Modal tokens live in Streamlit secrets or the environment only.
 8. **Target Outlier Invariant & Decimal Rescaling**:
    - In `Plate/script/ml/data_prep.py`, `prepare_target_dataset` validates all targets against `PHYSICAL_BOUNDS` and auto-rescales $100\times$ decimal typos ($41,205 \rightarrow 412.05\text{ MPa}$, $28,205 \rightarrow 282.05\text{ MPa}$).
 9. **Champion GBDT Default & Model Engine Toggle**:
-   - The deployed Streamlit app defaults to native Champion GBDT models (`models/boosted_out/`), providing $<1$ second startup time and peak holdout accuracy ($R^2 = 0.942$ Plate TS, $0.792$ HRC TS).
+   - The deployed Streamlit app defaults to native Champion GBDT models (`models/boosted_out/`), providing $<1$ second startup time and champion holdout accuracy ($R^2 = 0.924$ Plate TS, $0.783$ HRC TS; grouped CV $0.932$ and $0.790$).
    - Operators can toggle scoring engines (`[Champion GBDT, CatBoost, XGBoost, LightGBM, Ensemble (.joblib), OLS / Linear]`) directly in the UI.
    - `models/boosted_out/`, `models/linear_families.json` and `models/nlr_models.json` must ship with the
      checkout. When they are missing the selector silently falls back to the joblib ensembles and the
@@ -108,7 +112,18 @@ Whenever modifying or extending this codebase, maintain these design constraints
    - `app\core\spec_checker.py` evaluates Charpy at 0 °C, -20 °C and -40 °C only. The GRP workbook carries 18 impact
      columns; 156 of its 1,494 rows state a limit in a column the checker does not read. Extend the
      `impact_map` table before claiming a specification is fully covered.
-
+
+13. **Post-Laminar Temperature Is a Fitted Formula, Laminar Speed Is Not a Feature**:
+   - `core\physics.py::post_laminar_temp(frt, headers, plate_t, width, speed)` estimates the post-laminar temperature as
+     `30 + (FRT - 30) * exp(-y)`, `y = 0.0929 (20/T)^0.529 + 0.0181 H^0.970 (1800/W)^0.613 (90/v)^0.283`, clipped to
+     [30, FRT]. It was fitted on 17,182 plates (grouped-CV MAE 17.5 C, 80 % within 27 C, 95 % within 50 C) by
+     `scripts\training\fit_laminar_modal.py` (Modal only); the old rule `FRT - 176 H / T` ran 87 C too hot.
+     Valid range: T 10-80 mm, W 1300-3050 mm, H 1-10, FRT 765-948 C, v 60-120. No headers (air cooling) gives FRT, as in training. A missing width is 1800
+     mm, a missing speed is the gauge standard (120 / 90 / 60 up to 19 / 30 mm / above).
+   - Laminar speed (`ACC_Laminar_Speed`) feeds that formula only. It is not a model feature: `scoring.prepared` and
+     `prepare_frame` drop it, it is absent from `SPECS`, the applicability envelope and every feature list. It was
+     logged on about 500 plates and tracks thickness, so its effect is small and poorly identified.
+   - Keep `app\core\physics.py` and the Vercel repo's `app/physics.py` identical, and change the coefficients only by refitting.
 ---
 
 ## 3. System Architecture & Knowledge Graph
@@ -129,7 +144,7 @@ each tab is one module in `app\views\`. `core` never imports `views` or the entr
 | `core\optimizer.py` | Inverse setpoint solver. Sweeps a discretised schedule inside the permitted window, keeps candidates that clear the spec at the 95 % conformal bound, and ranks the survivors with one or more objectives. One form drives three calculations behind one "Calculate" button: **best recipe** (`run_recipe_search`/`select_recipe`), the **Pareto frontier** (`pareto_frontier`/`pareto_rows`/`nondominated_mask`, non-dominated over CE_IIW, cooling intensity and comfort) and **robust (CVaR)** (`robust_recipe`, a Monte-Carlo re-rank of the shortlist over the historical aiming noise). All three share `_scored_candidates`, so they rank the same grid. The form and result cards are `views\optimizer.py`. |
 | `core\remote_compute.py` | Dispatches the five heavy calculations (recipe search, Pareto frontier, robust CVaR, batch scoring, capability study) to the Modal app `hrcm-compute` when it is configured, and to this process otherwise. Imports `modal` lazily; every call returns `(result, source)` so the UI can caption where the numbers came from. Deployed by `cloud\modal_app.py`. `core\remote_jobs.py` does the same for the atlas and shadow (`hrcm-jobs`, `cloud\modal_jobs.py`). |
 | `core\capability.py`, `core\response_surface.py`, `core\surface_deviations.py`, `core\feasibility.py` | Capability (Cp/Cpk) resampling, the response-surface helpers (slice scorer, OOD mask, header-sweep guardrail), deviation propagation and the ranged Monte-Carlo feasibility study. |
-| `core\pass_schedule.py`, `core\precipitation.py`, `core\normalizing_physics.py`, `core\physics.py` | Recrystallisation chain, precipitation/solubility, furnace-normalizing physics, and the single source of the formulas the derived-metrics card displays. |
+| `core\pass_schedule.py`, `core\precipitation.py`, `core\normalizing_physics.py`, `core\physics.py` | Recrystallisation chain, precipitation/solubility, furnace-normalizing physics, and the single source of the formulas the derived-metrics card displays, including the fitted `post_laminar_temp` (invariant 13). |
 | `core\atlas.py`, `core\shadow.py` | What-if grid maths and measured-minus-predicted calibration maths. |
 | `core\constraints.py`, `core\grade_templates.py`, `core\training_stats.py`, `core\trend_stats.py`, `core\explainer.py` | Permitted window (P01-P99 envelope) plus CE/Pcm caps; grade templates; sidebar statistics (cleaned CSV when on disk, `models\training_stats.json` otherwise); TreeSHAP attribution and the applicability-domain monitor. |
 | `core\paths.py` | Every repository path, computed once. Modules do not build paths from `__file__` themselves. |
@@ -174,7 +189,7 @@ flowchart TD
     end
 
     subgraph Plate_Pipeline["Plate Subsystem (Plate/)"]
-        P_RAW["Plate/raw/*.xlsx<br>(23,845 records)"]
+        P_RAW["Data Training/01. PLATE DATA ROLLING.xlsx<br>(27,613 records)"]
         P_SCHEMA["Plate/script/column_schema.py<br>(84 columns)"]
         P_ETL["Plate/script/extract_rolling_data.py"]
         P_CSV["Plate/csv/plate_rolling_2026_cleaned.csv"]
@@ -186,7 +201,7 @@ flowchart TD
     end
 
     subgraph HRC_Pipeline["HRC Subsystem (HRC/)"]
-        H_RAW["HRC/raw/*.xlsx<br>(20,298 records)"]
+        H_RAW["Data Training/02. COIL DATA ROLLING.xlsx<br>(20,611 records)"]
         H_SCHEMA["HRC/script/column_schema.py<br>(35 columns)"]
         H_ETL["HRC/script/extract_steckel_data.py"]
         H_CSV["HRC/csv/steckel_mill_cleaned.csv"]
@@ -323,20 +338,23 @@ Each target property is evaluated against **six fitted model families**, then tw
 
 ## 6. Empirical Performance Reference
 
-### Plate Pipeline (`Plate\`) — Evaluated on 353 Held-Out Heats
-- **TS Before Normalizing (`TS_BN`)**: $R^2 = \mathbf{0.9435}$, $\text{RMSE} = \mathbf{13.50\text{ MPa}}$, $\pm 20$ MPa Hit Rate = **89.6%**, 95% CI: $[0.9323,\; 0.9410]$.
-- **YS Before Normalizing (`YS_BN`)**: $R^2 = \mathbf{0.9204}$, $\text{RMSE} = \mathbf{16.97\text{ MPa}}$, $\pm 20$ MPa Hit Rate = **81.5%**, 95% CI: $[0.9104,\; 0.9172]$.
-- **EL Before Normalizing (`EL_BN`)**: $R^2 = \mathbf{0.6628}$, $\text{RMSE} = 2.10\%$, Hit Rate = 100.0%.
-- **TS After Normalizing (`TS_AN`)**: $R^2 = \mathbf{0.6331}$, $\text{RMSE} = 16.36\text{ MPa}$, Hit Rate = **79.6%**.
-- **Z-Test Reduction of Area**: $R^2 = \mathbf{0.6169}$, $\text{RMSE} = 4.41\%$, Hit Rate = 98.8%.
+### Plate Pipeline (`Plate\`) — 2026-12 retrain (champion by grouped CV; holdout = 380 heats for the yield target)
+- **TS Before Normalizing**: LightGBM, holdout $R^2 = \mathbf{0.9236}$ (RMSE 15.01 MPa), grouped CV 0.9322, 95% conformal half-width 29.03 MPa.
+- **YS Before Normalizing**: CatBoost, holdout 0.9092 (RMSE 16.95 MPa), CV 0.9111, half-width 33.45 MPa.
+- **EL Before Normalizing**: XGBoost, holdout 0.6221 (RMSE 2.13 %), CV 0.6371, half-width 4.26 %.
+- **TS / YS / EL After Normalizing** (150 melts): CatBoost, holdout 0.5503 / 0.4777 / 0.5161, CV 0.5788 / 0.4102 / 0.6217, half-widths 32.15 MPa / 29.74 MPa / 4.58 %.
+- **Charpy 0 / -20 / -40 C**: XGBoost / CatBoost / CatBoost, holdout 0.4670 / 0.5816 / -0.0637, CV 0.5481 / 0.6017 / 0.3443, half-widths 100.83 / 117.01 / 160.51 J.
+- **Z-Test**: joblib stacking ensemble only, holdout 0.4688, half-width 12.14 %.
 
-### HRC Steckel Pipeline (`HRC\`) — Evaluated on 919 Held-Out Heats (Pure Metallurgy, No Specification Bias)
+### HRC Steckel Pipeline (`HRC\`) — holdout = 789 heats (Pure Metallurgy, No Specification Bias)
 > [!NOTE]
 > Specification names/codes are intentionally omitted from features. In physical metallurgy, properties are governed strictly by chemical composition and thermomechanical rolling history, not commercial specification labels. This ensures zero label leakage and maximum generalization to unclassified or custom steel grades.
 
-- **Tensile Strength (`TS_BN`)**: $R^2 = \mathbf{0.7954}$, $\text{RMSE} = \mathbf{18.73\text{ MPa}}$, $\pm 20$ MPa Hit Rate = **76.6%**, 95% CI: $[0.7673,\; 0.8161]$.
-- **Yield Strength (`YS_BN`)**: $R^2 = \mathbf{0.6146}$, $\text{RMSE} = \mathbf{26.86\text{ MPa}}$, $\pm 20$ MPa Hit Rate = **60.7%**, 95% CI: $[0.5825,\; 0.6367]$.
-- **Elongation (`EL_BN`)**: $R^2 = \mathbf{0.6356}$, $\text{RMSE} = \mathbf{2.73\%}$, $\pm 2.5\%$ Hit Rate = **65.4%**, 95% CI: $[0.6087,\; 0.6582]$.
+- **Tensile Strength (`TS_BN`)**: CatBoost, holdout $R^2 = \mathbf{0.7827}$ (RMSE 17.37 MPa), CV 0.7904, half-width 35.77 MPa.
+- **Yield Strength (`YS_BN`)**: LightGBM, holdout 0.6092 (RMSE 26.55 MPa), CV 0.6080, half-width 53.45 MPa.
+- **Elongation (`EL_BN`)**: LightGBM, holdout 0.5750 (RMSE 2.74 %), CV 0.6122, half-width 5.57 %.
+
+Known weaknesses: Charpy at -40 C (209 rows, 72 melts), after-normalising targets (150 melts), recent coils lacking chemistry, coil bottom coiling-temperature gaps. Full tables: `docs/MODEL_CARD.md`.
 
 ---
 

@@ -59,6 +59,25 @@ def chemistry_template(mill):
     st.session_state[marker] = choice
 
 
+def laminar_speed_input(plate_t):
+    """Plate-only laminar line speed. It feeds the post-laminar temperature formula and nothing
+    else (it is not a model feature). Auto follows the gauge's standard speed; the schedule carries
+    the key only while the operator has overridden it."""
+    lo, hi = physics.LAMINAR_SPEED_RANGE
+    standard = float(physics.standard_laminar_speed(plate_t))
+    auto = st.checkbox(
+        "Laminar speed: standard for the gauge", key="Plate_laminar_speed_auto", value=True,
+        help="Standard speed by thickness: 120 up to 19 mm, 90 up to 30 mm, 60 above. "
+             "Untick to set it by hand; tick again to follow the gauge. It only feeds the "
+             "post-laminar temperature estimate, not the strength models.")
+    widget_key = "Plate_" + physics.LAMINAR_SPEED_KEY
+    if auto or st.session_state.get(widget_key) is None:
+        st.session_state[widget_key] = standard
+    value = st.number_input("Laminar speed", min_value=float(lo), max_value=float(hi),
+                            step=5.0, format="%.0f", key=widget_key, disabled=auto)
+    return {} if auto else {physics.LAMINAR_SPEED_KEY: float(value)}
+
+
 def schedule_inputs(mill):
     st.sidebar.markdown(f"### {mill} schedule")
     st.sidebar.caption("Every value here feeds the mill's own feature module. Edits apply as you "
@@ -87,20 +106,23 @@ def schedule_inputs(mill):
                 auto_post = False
                 if mill == "Plate" and key == "ACC_Temp_Post_Laminar":
                     auto_post = st.checkbox(
-                        "Derive post-laminar T from headers (physical coupling)",
-                        key=f"{mill}_post_laminar_auto", value=True)
-                    st.caption("Sweeping laminar headers now moves the end temperature, like the "
-                               "mill actually runs.")
+                        "Auto post-laminar temperature",
+                        key=f"{mill}_post_laminar_auto", value=True,
+                        help="Estimated from thickness, finish temperature, headers, speed and "
+                             "width. Typically within \u00b127 \u00b0C. Untick to type your own.")
                     if auto_post:
-                        derived = physics.post_laminar_temp(values["FM_Finish_Temp"],
-                                                            values["ACC_Laminar_Header"],
-                                                            values["Plate_T_mm"])
+                        derived = float(round(float(physics.post_laminar_temp(
+                            values["FM_Finish_Temp"], values["ACC_Laminar_Header"],
+                            values["Plate_T_mm"], width=values.get("Plate_W_mm"),
+                            speed=values.get(physics.LAMINAR_SPEED_KEY)))))  # whole degrees
                         value = min(max(derived, float(lo)), float(hi))
                         st.session_state[widget_key] = value
                 values[key] = st.number_input(f"{label} [{shown_unit}]", min_value=float(lo),
                                               max_value=float(hi), step=float(step), format=fmt,
                                               key=widget_key, value=value,
                                               disabled=auto_post)
+                if mill == "Plate" and key == "ACC_Laminar_Header":
+                    values.update(laminar_speed_input(values["Plate_T_mm"]))
                 if key == "TB_Ratio":
                     gauge_key = "Plate_T_mm" if mill == "Plate" else "Coil_T_mm"
                     gauge = float(values.get(gauge_key, 16.0 if mill == "Plate" else 6.0))
@@ -192,7 +214,7 @@ def render_sidebar():
             engine_opts,
             index=0,
             key=f"engine_{mill}",
-            help="Champion GBDT selects the highest R² tree architecture per target. "
+            help="Champion GBDT selects, per target, the tree architecture with the best grouped-CV R². "
                  "OLS / Linear is only offered where a linear family was actually fitted."
         )
         st.markdown("---")

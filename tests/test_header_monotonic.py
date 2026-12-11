@@ -18,15 +18,14 @@ from core import mill_config  # noqa: E402
 from core import response_surface  # noqa: E402
 
 
-def test_post_laminar_temp_calibration_and_monotonicity():
-    """Default schedule: frt=832, 8 headers, 16 mm -> exactly 744 C; monotone in headers."""
-    assert physics.post_laminar_temp(832, 8, 16) == pytest.approx(744.0)
+def test_post_laminar_temp_monotonicity():
+    """Fitted rule: more headers -> cooler, always between ambient (30 C) and the finish temperature."""
     temps = [physics.post_laminar_temp(832, h, 16) for h in range(0, 21)]
     assert all(b <= a for a, b in zip(temps, temps[1:])), "post-laminar T must fall as headers rise"
-    assert min(temps) >= 200.0
+    assert min(temps) >= 30.0 and max(temps) <= 832.0
     # deep-drop floor even for absurd header counts
-    assert physics.post_laminar_temp(832, 100, 16) >= 200.0
-    # thin plate cools deeper for the same header count
+    assert physics.post_laminar_temp(832, 100, 16) >= 30.0
+    # thin plate cools deeper for the same header count; thicker -> hotter
     assert physics.post_laminar_temp(832, 8, 8) <= physics.post_laminar_temp(832, 8, 16)
 
 
@@ -71,7 +70,8 @@ def _plate_default_schedule():
     values = {row[1]: row[6] for row in mill_config.PLATE_SPEC}
     values["Rolling_Type"] = "AR"
     values["ACC_Temp_Post_Laminar"] = physics.post_laminar_temp(
-        values["FM_Finish_Temp"], values["ACC_Laminar_Header"], values["Plate_T_mm"])
+        values["FM_Finish_Temp"], values["ACC_Laminar_Header"], values["Plate_T_mm"],
+        width=values["Plate_W_mm"])
     return values
 
 

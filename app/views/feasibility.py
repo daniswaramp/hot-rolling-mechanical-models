@@ -563,7 +563,8 @@ def view_ranged_feasibility(mill, raw, engine="Champion GBDT (Recommended)"):
 
         if mill == "Plate":
             st.caption("Post-laminar temperature is physically derived per sample from finishing temperature, "
-                       "laminar headers, and plate thickness (`couple_post=True`).")
+                       "laminar headers, plate thickness and width (laminar speed at the gauge standard unless "
+                       "set in the sidebar) (`couple_post=True`).")
         else:
             st.caption("Coiling temperature applies symmetrically to `Temp_CT_Top_C` and `Temp_CT_Bot_C`.")
 

@@ -275,7 +275,12 @@ def _apply_derived_couplings(mill, raw, frame, swept_keys, active_devs, couple_p
                     .fillna(default_gauge)
                     .to_numpy(dtype=float),
                 )
-                t_post = physics.post_laminar_temp(frt, hdrs, pt)
+                width = (pd.to_numeric(frame["Plate_W_mm"], errors="coerce").to_numpy(dtype=float)
+                         if "Plate_W_mm" in frame.columns else None)
+                speed = (pd.to_numeric(frame[physics.LAMINAR_SPEED_KEY], errors="coerce")
+                         .to_numpy(dtype=float)
+                         if physics.LAMINAR_SPEED_KEY in frame.columns else None)
+                t_post = physics.post_laminar_temp(frt, hdrs, pt, width=width, speed=speed)
                 if tpost_deltas is not None:
                     t_post = np.maximum(200.0, t_post + tpost_deltas)
                 frame["ACC_Temp_Post_Laminar"] = t_post
